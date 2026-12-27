@@ -710,6 +710,7 @@ wd_off() {
 }
 # undo: -e never returns, so it is started detached and the leftover process is killed after 3 s
 wd_on() {
+	awake_off # every way out before the switch comes by here: the screen may go dark again
 	[ "$WD_OFF" = 1 ] || return 0
 	rm -f "$S/.wdpid"
 	( "$WDOG" -e 4 > /dev/null 2>&1 < /dev/null & print -r - $! > "$S/.wdpid" ) 5<&- 6<&-
@@ -1663,12 +1664,23 @@ dry_run() {
 	done
 }
 
+# Q10: its panel must still be lit at the handoff: wake it every second, from prelaunch through the recheck to the handoff
+# (/usr/bin/sleep, not $SLEEP: it must not move the test's virtual clock). Ends by itself after 90 s
+Q1_PID=
+awake_on() {
+	awake_off
+	( q1=0; while [ $q1 -lt 90 ]; do wake; /usr/bin/sleep 1 2>/dev/null || sleep 1; q1=$((q1 + 1)); done ) > /dev/null 2>&1 < /dev/null 5<&- 6<&- &
+	Q1_PID=$!
+}
+awake_off() { [ -z "$Q1_PID" ] || kill "$Q1_PID" 2>/dev/null; Q1_PID=; }
+
 # just before the launch: wake the screen -> panel 0x3 -> watchdog -d 4 -> 0x46 -> start reading the card (storage=sd only; with
 # storage=emmc the recheck right before the launch makes and compares the map instead). 0 ready, 1 stopped, 2 deferred (next pet)
 prelaunch() {
 	PRE_WHY=
 	wait_close
 	toast "Switching to Android..."
+	awake_on
 	pl_i=1
 	while [ $pl_i -le 3 ]; do
 		wake
@@ -1692,11 +1704,10 @@ prelaunch() {
 	[ "$PV" = 0x00000003 ] || { PRE_WHY="the screen turned off just before the switch (panel $PV)"; return 2; }
 	return 0
 }
-# locked_ok=1 only: the lock screen can turn the screen off sooner than BB10's screen timeout, and the recheck after prelaunch
-# (with storage=emmc a new map) takes several seconds. Right before the switch the panel is read again and, if it is off,
-# the screen is woken (up to three times). 1 = still off: the switch is stopped (a handoff with the panel off leaves it dark)
+# The recheck after prelaunch (with storage=emmc a new map) takes several seconds, in which BB10 can turn the screen off,
+# lock screen or not (a Q10 went dark there once, 2026-12-28). Right before the switch the panel is read again and, if it is
+# off, the screen is woken (up to three times). 1 = still off: the switch is stopped (a handoff with the panel off leaves it dark)
 screen_last() {
-	[ "$LOCKED_OK" = 1 ] || return 0
 	sl_i=0
 	while :; do
 		panel_val
@@ -1714,10 +1725,7 @@ screen_last() {
 launch() {
 	hook_ok "the boot chooser hands over to Android"
 	ATT_LAUNCH=$(epoch)
-	# Q10: its panel must still be lit at the handoff and a lock screen goes dark after a few seconds: wake it every second
-	# (/usr/bin/sleep, not $SLEEP: it must not move the test's virtual clock)
-	( q1=0; while [ $q1 -lt 30 ]; do wake; /usr/bin/sleep 1 2>/dev/null || sleep 1; q1=$((q1 + 1)); done ) > /dev/null 2>&1 < /dev/null 5<&- 6<&- &
-	Q1_PID=$!
+	awake_on
 	att_stage launch
 	la_x=; [ "$STORAGE" = emmc ] && la_x=" storage=emmc map=$(kv "$SUMS" emmc.map)"
 	result "launch bundle=$(kv "$SUMS" bundle) pmem=$PMEM_PA park=$PARK_PA$la_x"
@@ -1726,7 +1734,7 @@ launch() {
 	sync
 	"$CPU" -l "$CPULOG" handoff --blob "$BUNDLE" --pmem-base "$PMEM_PA" --park-base "$PARK_PA" --park wfe --tzwdt-state "$BIDES" --min-left-s "$LAUNCH_MIN_LEFT" $PRIO_ARGS > "$S/handoff.out" 2>&1 < /dev/null 5<&- 6<&-
 	LRC=$?
-	kill "$Q1_PID" 2>/dev/null
+	awake_off
 	LR_T0=$ATT_LAUNCH
 	ATT_LAUNCH=
 	att_stage safe:launch-returned

@@ -73,6 +73,9 @@ PIO); 26702 transfers, 0 failed. A 200 MiB file read back the same. One phone, o
 
 The panel must still be lit when Linux takes over. BB10's lock screen goes dark after a few seconds, and the first
 boot had a dark panel because of it. `bb10/boot-chooser-q10` wakes the screen every second until the handoff.
+`bb10/boot-chooser-q10-emmc` compares the map of the image files just before the switch, which takes about ten
+seconds, and the panel went dark in them once. It now wakes the screen from before that check until the handoff, and
+reads the panel's reset line again right before it: with the panel off it does not switch.
 
 ### Display (patches 0158 and 0160)
 

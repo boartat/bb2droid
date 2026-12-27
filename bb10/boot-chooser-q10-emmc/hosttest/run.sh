@@ -2197,12 +2197,31 @@ for SH in $SHELLS; do
 	check "watchdog restored" "$S/calls" "watchdog -e 4"
 	check "the cause for the user" "$T/mock/req" "The screen turned off before the switch."
 	teardown
-	echo "== $SH S74f: without locked_ok, go over SSH on a locked phone goes on as before (go never looked at the lock), no extra screen read"
+	echo "== $SH S74f: without locked_ok, go over SSH on a locked phone goes on as before (go never looked at the lock); the screen is read right before the switch all the same"
 	setup; RESP_CHOICE=none RESP_CHK=false RESP_WAIT=none
 	navst screenLocked
 	CMD=go run_boot $SH
 	check "rehearsal finished" "$T/out" "armed=0: rehearsal finished"
-	check_not "no extra screen read" "$T/out" "screen right before the switch"
+	check "screen read right before the switch" "$T/out" "screen right before the switch: panel 0x00000003 (wakes: 0)"
+	teardown
+	echo "== $SH S74g: no locked_ok, armed, the screen goes off during the recheck -> woken again, then the launch (Q10, 2026-12-28)"
+	setup; RESP_CHOICE=android RESP_CHK=false RESP_WAIT=none
+	navst notLocked; { echo "armed=1"; } >> "$R/settings"
+	printf '0x00000003\n0x00000003\n0x00000000\n0x00000003\n' > "$S/panel_plan"
+	run_boot $SH
+	check "woken once more" "$T/out" "screen right before the switch: panel 0x00000003 (wakes: 1)"
+	check "launched" "$S/calls" "LAUNCHED"
+	teardown
+	echo "== $SH S74h: no locked_ok, armed, the screen stays off -> stopped before the launch, watchdog back on"
+	setup; RESP_CHOICE=android RESP_CHK=false RESP_WAIT=none
+	navst notLocked; { echo "armed=1"; } >> "$R/settings"
+	printf '0x00000003\n0x00000003\n0x00000000\n' > "$S/panel_plan"
+	run_boot $SH
+	check "three wakes" "$T/out" "screen right before the switch: panel 0x00000000 after 3 wakes"
+	check "stopped" "$T/out" "ANDROID-ABORT: the screen turned off just before the switch (panel 0x00000000)"
+	check_not "not launched" "$S/calls" "LAUNCHED"
+	check "watchdog restored" "$S/calls" "watchdog -e 4"
+	check "the cause for the user" "$T/mock/req" "The screen turned off before the switch."
 	teardown
 
 	fi
