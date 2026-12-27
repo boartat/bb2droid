@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright The bb2droid Authors -->
+<!-- See setupcompat/main/res/values-land/config.xml of this overlay. -->
+<resources>
+    <dimen name="sud_glif_margin_start">24dp</dimen>
+    <dimen name="sud_glif_margin_end">24dp</dimen>
+</resources>

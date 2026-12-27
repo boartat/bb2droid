@@ -93,3 +93,12 @@ devices/classic/android-11/device/gralloc-ion/gralloc.cpp no-header 1
 devices/classic/android-11/device/gralloc-ion/gralloc_priv.h no-header 1
 devices/classic/android-11/device/gralloc-ion/q20_ion.h no-copyright 1
 devices/classic/android/device/wallpaper/naples.webp no-header 1
+# AOSP's setupdesign and LineageOS's SetupWizard layouts, copied for the square screen
+devices/classic/android/device/overlay/external/setupdesign/main/res/layout-land-v31/sud_glif_blank_template_content.xml no-copyright 1
+devices/classic/android/device/overlay/external/setupdesign/main/res/layout-land-v31/sud_glif_list_template_content.xml no-copyright 1
+devices/classic/android/device/overlay/external/setupdesign/main/res/layout-land-v31/sud_glif_preference_recycler_view.xml no-copyright 1
+devices/classic/android/device/overlay/external/setupdesign/main/res/layout-land-v31/sud_glif_preference_template_content.xml no-copyright 1
+devices/classic/android/device/overlay/external/setupdesign/main/res/layout-land-v31/sud_glif_recycler_template_content.xml no-copyright 1
+devices/classic/android/device/overlay/external/setupdesign/main/res/layout-land-v31/sud_glif_template_content.xml no-copyright 1
+devices/classic/android/device/overlay/packages/apps/SetupWizard/res/layout-land/sim_missing_page.xml no-copyright 1
+devices/classic/android/device/overlay/packages/apps/SetupWizard/res/layout/welcome_activity.xml no-copyright 1

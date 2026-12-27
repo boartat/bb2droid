@@ -641,7 +641,8 @@ on property:sys.boot_completed=1
 
 # Gesture navigation as the first choice: swipe up for home, up and hold for the recent apps, from a side for back.
 # Set once per installation (the marker in the settings), so that a later choice in Settings stays.
-service q20-nav-default /system/bin/sh -c "cmd settings get secure q20_navigation_set | grep -qx null && cmd overlay enable-exclusive --user 0 --category com.android.internal.systemui.navbar.gestural && cmd settings put secure q20_navigation_set 1"
+# Only when the setup wizard is done: its navigation page writes three buttons as it is left.
+service q20-nav-default /system/bin/sh -c "cmd settings get secure q20_navigation_set | grep -qx null || exit 0; until cmd settings get secure user_setup_complete | grep -qx 1; do sleep 5; done; cmd overlay enable-exclusive --user 0 --category com.android.internal.systemui.navbar.gestural && cmd settings put secure q20_navigation_set 1"
     disabled
     oneshot
     user root
@@ -650,6 +651,17 @@ service q20-nav-default /system/bin/sh -c "cmd settings get secure q20_navigatio
 
 on property:sys.boot_completed=1 && property:qemu.hw.mainkeys=0
     start q20-nav-default
+
+# Q20Keys keeps running (keys, LED, dimming) but is no app to open: its entry in the launcher is switched off.
+service q20-keys-hide /system/bin/sh -c "cmd package disable org.q20.keys/.MainActivity"
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:q20_settings:s0
+
+on property:sys.boot_completed=1
+    start q20-keys-hide
 
 # The noise of the Q10's touch panel (hotkeys/q20-touchfuzz.c); does nothing on the Classic.
 service q20-touchfuzz /vendor/bin/q20-touchfuzz set 6

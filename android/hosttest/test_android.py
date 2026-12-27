@@ -169,10 +169,15 @@ class Definition(unittest.TestCase):
         standard, dev = data['flavours']['standard'], data['flavours']['dev']
         self.assertEqual((standard['ramdisk'], standard['signing'], standard['build_record']), ('plain', 'own-keys', 'required'))
         self.assertTrue(standard['release_kernel'])
-        self.assertEqual(standard['fixed_switches'], {'Q20_AUDIO_HAL': 'stub', 'Q20_CAMERA_HAL': 'none',
-                                                      'Q20_FIRMWARE_IN_IMAGE': 'false',
-                                                      'Q20_WITH_TELEPHONY': 'false'})
+        self.assertEqual(standard['fixed_switches'], {'Q20_CAMERA_HAL': 'camera', 'Q20_FIRMWARE_IN_IMAGE': 'false',
+                                                      'Q20_GPU_DRIVER_IN_IMAGE': 'false', 'Q20_WITH_TELEPHONY': 'false'})
         self.assertEqual((dev['ramdisk'], dev['signing']), ('debug', 'any'))
+        # Item 11 of the minimum bar: the kernel pets the three watchdogs itself and for ever. q20_wdt_max=0 is
+        # required, not forbidden: the word is a maximum uptime.
+        self.assertEqual([rule['word'] for rule in standard['required_command_line']],
+                         ['q20_wdt=takeover', 'q20_wdt_max=0', 'q20_tz=pet', 'q20_tft=pet'])
+        self.assertEqual(dev['required_command_line'], [])
+        self.assertFalse([rule for rule in standard['forbidden_command_line'] if 'wdt' in rule['pattern']])
         for name in data['flavours']:
             self.assertTrue(os.path.isfile(os.path.join(ROOT, data['flavours'][name]['boot_config'])), name)
         signing = data['signing']
@@ -188,6 +193,11 @@ class Definition(unittest.TestCase):
             lambda d: d['flavours']['standard'].update(release_kernel='yes'),
             lambda d: d['flavours']['standard'].pop('boot_config'),
             lambda d: d['flavours']['standard']['forbidden_command_line'].append({'pattern': '(', 'why': 'x'}),
+            lambda d: d['flavours']['standard'].pop('required_command_line'),
+            lambda d: d['flavours']['standard']['required_command_line'].append({'word': 'q20_wdt_max', 'why': 'x'}),
+            lambda d: d['flavours']['standard']['required_command_line'].append({'word': 'q20_tz=pet now', 'why': 'x'}),
+            lambda d: d['flavours']['standard']['required_command_line'].append({'word': 'q20_tz=off', 'why': 'x'}),
+            lambda d: d['flavours']['standard']['required_command_line'].append({'word': 'q20_new=1'}),
             lambda d: d['flavours']['standard']['forbidden_files'].append({'path': '/x'}),
             lambda d: d['flavours']['standard']['kernel_config'].append({'option': 'CONFIG_X', 'why': 'x'}),
             lambda d: d['flavours']['dev'].update(release_kernel='false'),
@@ -208,45 +218,39 @@ class Definition(unittest.TestCase):
 
     def test_switches(self):
         data = flavour.load()
-        fixed = {'Q20_AUDIO_HAL': 'stub', 'Q20_CAMERA_HAL': 'none', 'Q20_FIRMWARE_IN_IMAGE': 'false',
+        fixed = {'Q20_CAMERA_HAL': 'camera', 'Q20_FIRMWARE_IN_IMAGE': 'false', 'Q20_GPU_DRIVER_IN_IMAGE': 'false',
                  'Q20_WITH_TELEPHONY': 'false'}
         self.assertEqual(flavour.switches(data, 'standard', {}), fixed)
         self.assertEqual(flavour.switches(data, 'standard', {'Q20_FIRMWARE_IN_IMAGE': 'false'}), fixed)
-        self.assertEqual(flavour.switches(data, 'standard', {'Q20_AUDIO_HAL': 'stub'}), fixed)
         with self.assertRaises(flavour.Refused):
             flavour.switches(data, 'standard', {'Q20_FIRMWARE_IN_IMAGE': 'true'})
-        # The release kernel has no sound card: a standard image carries the stub audio HAL.
+        # Fork: a standard image carries no file of the Adreno user-space driver (the installer fetches them).
         with self.assertRaises(flavour.Refused):
-            flavour.switches(data, 'standard', {'Q20_AUDIO_HAL': 'caf'})
-        # Nor a torch: a standard image carries no camera HAL.
-        with self.assertRaises(flavour.Refused):
-            flavour.switches(data, 'standard', {'Q20_CAMERA_HAL': 'camera'})
-        # Nor telephony until the maintainer decides: the RIL needs the test kernel's QMUX devices.
+            flavour.switches(data, 'standard', {'Q20_GPU_DRIVER_IN_IMAGE': 'true'})
+        self.assertEqual(flavour.switches(data, 'dev', {'Q20_GPU_DRIVER_IN_IMAGE': 'true'}), {})
+        # The standard flavour has upstream's camera HAL3, with the torch in it (the release kernel has the torch, kernel
+        # patch 0150, and the capture driver, 0205): no HAL, the torch-only one and the donor's are refused.
+        for hal in ('none', 'donor', 'torch'):
+            with self.assertRaises(flavour.Refused, msg=hal):
+                flavour.switches(data, 'standard', {'Q20_CAMERA_HAL': hal})
+        self.assertEqual(flavour.switches(data, 'dev', {'Q20_FIRMWARE_IN_IMAGE': 'true'}), {})
+        # Nor telephony (as upstream): the RIL needs the test kernel's QMUX devices, which the release kernel has not.
         with self.assertRaises(flavour.Refused):
             flavour.switches(data, 'standard', {'Q20_WITH_TELEPHONY': 'true'})
-        self.assertEqual(flavour.switches(data, 'dev', {'Q20_FIRMWARE_IN_IMAGE': 'true'}), {})
         self.assertEqual(flavour.switches(data, 'dev', {'Q20_WITH_TELEPHONY': 'true'}), {})
-        self.assertEqual(flavour.switches(data, 'dev', {'Q20_AUDIO_HAL': 'caf'}), {})
-        self.assertEqual(flavour.switches(data, 'dev', {'Q20_CAMERA_HAL': 'camera'}), {})
         with self.assertRaises(flavour.Refused):
             flavour.switches(data, 'beta', {})
 
     def test_command_line(self):
         status, output = run([FLAVOUR_PY, 'switches', 'standard'], {'Q20_FIRMWARE_IN_IMAGE': 'false'})
-        self.assertEqual((status, output), (0, 'Q20_AUDIO_HAL=stub\nQ20_CAMERA_HAL=none\nQ20_FIRMWARE_IN_IMAGE=false\n'
-                                               'Q20_WITH_TELEPHONY=false\n'))
-        status, output = run([FLAVOUR_PY, 'switches', 'standard'], {'Q20_FIRMWARE_IN_IMAGE': 'true'})
-        self.assertEqual(status, 3, output)
-        self.assertIn('Q20_FIRMWARE_IN_IMAGE', output)
-        status, output = run([FLAVOUR_PY, 'switches', 'standard'], {'Q20_AUDIO_HAL': 'caf'})
-        self.assertEqual(status, 3, output)
-        self.assertIn('Q20_AUDIO_HAL', output)
-        status, output = run([FLAVOUR_PY, 'switches', 'standard'], {'Q20_CAMERA_HAL': 'camera'})
-        self.assertEqual(status, 3, output)
-        self.assertIn('Q20_CAMERA_HAL', output)
+        self.assertEqual((status, output), (0, 'Q20_CAMERA_HAL=camera\nQ20_FIRMWARE_IN_IMAGE=false\n'
+                                               'Q20_GPU_DRIVER_IN_IMAGE=false\nQ20_WITH_TELEPHONY=false\n'))
         status, output = run([FLAVOUR_PY, 'switches', 'standard'], {'Q20_WITH_TELEPHONY': 'true'})
         self.assertEqual(status, 3, output)
         self.assertIn('Q20_WITH_TELEPHONY', output)
+        status, output = run([FLAVOUR_PY, 'switches', 'standard'], {'Q20_FIRMWARE_IN_IMAGE': 'true'})
+        self.assertEqual(status, 3, output)
+        self.assertIn('Q20_FIRMWARE_IN_IMAGE', output)
         self.assertEqual(run([FLAVOUR_PY, 'get', 'dev', 'ramdisk']), (0, 'debug\n'))
         self.assertEqual(run([FLAVOUR_PY, 'names']), (0, 'dev\nstandard\n'))
         self.assertEqual(run([FLAVOUR_PY, 'get', 'dev', 'fixed_switches'])[0], 3)
@@ -1037,11 +1041,10 @@ class Implementation(unittest.TestCase):
         self.assertIn('sdk_version: "current"', module)
         for word in ('privileged', 'static_libs', 'libs:', 'platform_apis'):
             self.assertNotIn(word, module, word)
-        # In the dev image only.
+        # Not in the image: installed by hand when someone wants it.
         with open(os.path.join(DEVICE, 'device.mk'), encoding='utf-8') as source:
             makefile = source.read()
-        self.assertEqual(makefile.count('Q20Tuner\n'), 1)
-        self.assertIn('ifeq ($(BB2DROID_FLAVOUR),dev)\nPRODUCT_PACKAGES += \\\n    Q20Tuner\nendif\n', makefile)
+        self.assertNotIn('    Q20Tuner\n', makefile)
         # Its domain: the package with the platform signature, and exactly these rules.
         with open(os.path.join(DEVICE, 'sepolicy', 'dev', 'seapp_contexts'), encoding='utf-8') as source:
             contexts = [line.strip() for line in source if line.strip() and not line.startswith('#')]
@@ -1132,18 +1135,18 @@ class Implementation(unittest.TestCase):
             self.assertIn('TARGET_VENDOR_PROP += $(DEVICE_PATH)/flavour/$(or $(BB2DROID_FLAVOUR),dev).prop', source.read())
         self.assertIn('PRODUCT_DEFAULT_DEV_CERTIFICATE := $(BB2DROID_SIGNING_KEYS)/%s' % data['signing']['default_key'], text)
         self.assertRegex(text, r'ifeq \(\$\(BB2DROID_FLAVOUR\),dev\)\nDEVICE_PACKAGE_OVERLAYS \+= \$\(LOCAL_PATH\)/overlay-dev')
-        # The audio HAL: CAF for dev by default, the stub for standard, which the definition fixes (the release
+        # The audio HAL: CAF by default for both flavours; the definition fixes none (before, the stub: the release
         # kernel has no sound card); the dev default is the only place caf is chosen.
         self.assertIn('ifeq ($(BB2DROID_FLAVOUR),dev)\nQ20_AUDIO_HAL ?= caf\nelse\nQ20_AUDIO_HAL ?= stub\nendif\n', text)
-        self.assertEqual(data['flavours']['standard']['fixed_switches']['Q20_AUDIO_HAL'], 'stub')
+        self.assertNotIn('Q20_AUDIO_HAL', data['flavours']['standard']['fixed_switches'])
         self.assertNotIn('Q20_AUDIO_HAL', data['flavours']['dev']['fixed_switches'])
-        # The camera HAL: dev by default, none for standard, which the definition fixes (the release kernel has
+        # The camera HAL: dev by default, upstream's for standard, which the definition fixes (before, none: the release kernel had
         # neither the torch nor the capture driver); device.mk and BoardConfig.mk compute the same default.
         camera = 'ifeq ($(BB2DROID_FLAVOUR),dev)\nQ20_CAMERA_HAL ?= camera\nelse\nQ20_CAMERA_HAL ?= none\nendif\n'
         self.assertIn(camera, text)
         with open(os.path.join(DEVICE, 'BoardConfig.mk'), encoding='utf-8') as source:
             self.assertIn(camera, source.read())
-        self.assertEqual(data['flavours']['standard']['fixed_switches']['Q20_CAMERA_HAL'], 'none')
+        self.assertEqual(data['flavours']['standard']['fixed_switches']['Q20_CAMERA_HAL'], 'camera')
         self.assertNotIn('Q20_CAMERA_HAL', data['flavours']['dev']['fixed_switches'])
 
     def test_optional_libraries_of_the_compiled_apps(self):
@@ -1444,7 +1447,7 @@ class FirmwareImport(unittest.TestCase):
                 self.assertEqual(image[listed], digest, slot)
         # The Q10 has a Wi-Fi calibration of its own, after the Classic's; every other slot has one known file.
         self.assertEqual({slot: len(digests) for slot, digests in known.items()},
-                         {slot: 2 if slot == 'wifi-cal' else 1 for slot in SLOTS})
+                         {slot: 6 if slot == 'wifi-cal' else 1 for slot in SLOTS})
         with open(os.path.join(ROOT, 'kernel', 'msm8960', 'gpu-fw.sha256'), encoding='utf-8') as source:
             built_in = source.read()
         self.assertIn('  a225_pm4.fw\n', built_in)
@@ -3262,8 +3265,8 @@ class HardwareTestApp(unittest.TestCase):
         self.assertIn('-v "$REPO/tools/hwtest-app":/bb2droid/tools/hwtest-app:ro\n', run)
         self.assertIn('-v "$REPO/tools/camera-test-app":/bb2droid/tools/camera-test-app:ro\n', run)
 
-    def test_in_every_image(self):
-        """device.mk adds the module outside any condition."""
+    def test_in_no_image(self):
+        """device.mk names neither test app: people do not need them on the phone."""
         depth, found = 0, []
         with open(os.path.join(DEVICE, 'device.mk'), encoding='utf-8') as source:
             for line in source:
@@ -3274,7 +3277,7 @@ class HardwareTestApp(unittest.TestCase):
                     depth -= 1
                 elif line.strip() in ('Q20HwTest', 'Q20CamTest'):
                     found.append((line.strip(), depth))
-        self.assertEqual(found, [('Q20HwTest', 0), ('Q20CamTest', 0)])
+        self.assertEqual(found, [])
         self.assertNotIn('Q20_WITH_HWTEST', json.dumps(flavour.load()))
 
     def test_module(self):
@@ -3292,7 +3295,7 @@ class HardwareTestApp(unittest.TestCase):
             self.assertNotIn(word, bp)
 
     def test_privileged_for_one_permission(self):
-        """The allow-list names the LED permission alone, device.mk installs it where the system reads the list
+        """The allow-list names the LED permission alone (whoever builds the app in installs it with the app)
         of a system_ext app, and the manifest asks for no other permission that needs the list."""
         import xml.etree.ElementTree as ElementTree
         name = 'privapp-permissions-org.bb2droid.hwtest.xml'
@@ -3305,9 +3308,7 @@ class HardwareTestApp(unittest.TestCase):
                          [('permission', 'android.permission.CONTROL_DEVICE_LIGHTS')])
         with open(os.path.join(DEVICE, 'device.mk'), encoding='utf-8') as source:
             device = source.read()
-        self.assertEqual(device.count(name), 2)
-        self.assertIn('    $(LOCAL_PATH)/configs/%s:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/%s\n' % (name, name),
-                      device)
+        self.assertNotIn(name, device)   # the app is in no image, so neither is its list
         # Nothing switches LineageOS' enforcement of the list off.
         for folder, _, names in os.walk(DEVICE):
             for entry in names:
@@ -4208,11 +4209,11 @@ class SquareScreen(unittest.TestCase):
         self.assertIn('launcher:className="org.naples.clock.ClockWidget"', layout)
         self.assertIn('android:name=".ClockWidget"', read('naplesclock', 'AndroidManifest.xml'))
         self.assertRegex(read('device.mk'), r'(?m)^    NaplesClock$')
-        # The lock screen's clock: same size and colour; no shadow. The two layouts differ in colours only.
+        # The lock screen's clock: same colour, no shadow; smaller, so that the date fits with three buttons too. The
+        # two layouts differ in colours only.
         dark, light = (read('naplesclock', 'res', 'layout', name) for name in ('clock.xml', 'clock_light.xml'))
-        size = overlay_values(DEVICE)[('dimen', 'clock_text_size')][0][1]
         for text in (dark, light):
-            self.assertIn('android:textSize="%s"' % size, text)
+            self.assertIn('android:textSize="90dp"', text)
             self.assertNotIn('android:shadow', text)
             self.assertNotRegex(text.replace('#ffffffff', ''), '"#')
         self.assertIn('@android:color/system_accent1_100', dark)

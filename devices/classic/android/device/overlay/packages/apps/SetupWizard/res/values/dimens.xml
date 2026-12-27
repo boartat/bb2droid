@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright The bb2droid Authors -->
+<!-- The welcome page: the whole of it, buttons included, fits the 720x720 screen. -->
+<resources>
+    <dimen name="welcome_title_text_size">25sp</dimen>
+    <dimen name="welcome_title_line_height">34dp</dimen>
+    <dimen name="welcome_accessibility_text_size">16sp</dimen>
+    <dimen name="welcome_content_container_padding_bottom">8dp</dimen>
+    <dimen name="welcome_content_container_padding_start">24dp</dimen>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright The bb2droid Authors -->
+<!-- The setup pages (setup wizard, Settings) on the 720x720 screen: smaller titles and less empty space. -->
+<resources>
+    <dimen name="setup_design_header_text_size">28sp</dimen>
+    <dimen name="setup_design_header_auto_size_max_text_size">28sp</dimen>
+    <dimen name="setup_design_header_auto_size_min_text_size">24sp</dimen>
+    <dimen name="setup_design_icon_margin_top">4dp</dimen>
+    <dimen name="setup_design_icon_size">40dp</dimen>
+    <dimen name="setup_design_header_text_margin_top">8dp</dimen>
+    <dimen name="setup_design_header_container_margin_bottom">8dp</dimen>
+    <dimen name="setup_design_description_text_margin_top">8dp</dimen>
+    <dimen name="setup_design_description_text_size">16sp</dimen>
+</resources>
