@@ -80,3 +80,5 @@ devices/classic/android/device/modem/ril/gps-q20.c word:session 3
 devices/classic/android/device/nfc-q10/nfc-q10.c word:session 1
 kernel/msm8960/patches/0168-ARM-msm-Q20-location-service-and-stereo-headphones.patch word:session 2
 devices/classic/android/device/overlay/packages/apps/Trebuchet/res/xml/default_workspace_5x3.xml no-header 1
+# The background picture, Apache-2.0, made by the owner of the Q10 fork (docs/q10-port.md, "Licences").
+devices/classic/android/device/overlay/frameworks/base/core/res/res/drawable-*/default_wallpaper.webp no-header 1

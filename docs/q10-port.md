@@ -146,7 +146,6 @@ These may not be passed on. Each one can be obtained by the owner of a phone.
 | Wi-Fi calibration of the Q10 | BlackBerry's | In your own BB10: `/lib/firmware/bcm/bcm_cfg_bcm4334_naples_7.ini` |
 | Bluetooth patch file | Broadcom's and BlackBerry's | In your own BB10: `/lib/firmware/bluetooth/BCM_BCM4334_R044_Nevada.hcd` |
 | Camera processor's program | Stored in the camera itself | Nothing to fetch. Leave it as it is |
-| Boot picture and wallpaper of "Naples" | The origin of the background picture is not settled | Not needed. Patch 0163 is left out and the kernel shows bb2droid's own picture |
 | BB10 SDK (NDK) files for the programs in `bb10/` | BlackBerry's | `docs/building.md` |
 
 The installer has the phone copy its own Wi-Fi, Bluetooth and GPU microcode files to the card. They are checked by
@@ -164,7 +163,7 @@ SHA-256 and never pass through the computer.
 
 | Path | Contents |
 |---|---|
-| `kernel/msm8960/patches/0158-…` to `0168-…` | Kernel patches (0163 is left out) |
+| `kernel/msm8960/patches/0158-…` to `0168-…` | Kernel patches (0163 is the boot picture) |
 | `kernel/msm8960/q10-naples.config` | Kernel configuration of the current build. The other `q10-*.config` files are earlier steps |
 | `devices/classic/boot/naples.json` | Boot configuration. **Not yet booted in this form** |
 | `bb10/boot-chooser-q10/` | The boot chooser with the wake loop |
@@ -181,5 +180,8 @@ clean device folder for the Q10 would be the next step.
 
 As in the rest of the repository ([NOTICE](../NOTICE)): Apache-2.0 for the project's code and the Android device tree,
 GPL-2.0-only for the kernel patches and the kernel modules in `q10-modules/`. Every file names its licence.
+
+The background picture of "Naples" (the default wallpaper and the boot picture) was made by the owner of this fork. It is
+under the same licences: Apache-2.0 as the wallpaper, GPL-2.0-only inside the kernel patch.
 
 The work was done with a lot of help from an AI coding assistant.
