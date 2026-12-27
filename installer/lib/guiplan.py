@@ -18,9 +18,9 @@ confirmation is the text installer's.
 
 Two things the window shows and cannot change:
 
-  - where Android goes. It is the microSD card in the phone. The installer has no way to write the
-    phone's internal storage (installer/phone/card.sh names one device, the card), and the kernel
-    never registers it. The window shows the internal storage as a choice that cannot be taken.
+  - where Android goes. It is the microSD card in the phone. Fork: the internal storage is installed
+    with `go --storage emmc` or the desktop installer (installer/gui), not from this window. The window
+    shows the internal storage as a choice that cannot be taken here.
   - Google apps. The installer adds none and removes none: they are in the Android images of a
     release or they are not, and that is decided when the images are built (android/gapps/README.md).
     The window shows what the chosen release says about itself. The one choice there is, is between
@@ -41,8 +41,8 @@ from .transport import Refusal
 TARGETS = (
     ('sdcard', 'The microSD card in the phone', None),
     ('emmc', 'The phone\'s internal storage',
-     'Not available: Android runs from the microSD card only. The installer cannot write the internal storage '
-     '(BB10 and the boot chain are there), and Android\'s kernel never registers it.'),
+     'Not available in this window: it installs on the microSD card only. For the internal storage use '
+     '`bb2droid go --storage emmc` or the desktop installer (installer/gui).'),
 )
 # What happens to a card that already has the bb2droid layout: (name, option of install, what the window shows).
 CARD = (

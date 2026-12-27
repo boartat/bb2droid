@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-License-Identifier: Apache-2.0
+  Copyright The bb2droid Authors
+
+  BlackBerry Classic (Q20): framework resource overlay.
+  Modelled on: followmsi/android_device_asus_flo@309119c1 overlay/frameworks/base/core/res/res/values/config.xml
+               and the same file of LineageOS/android_device_sony_blue-common@5da31ee.
+  Items whose values must come from measurements on the phone (brightness curve, vibration patterns and so on) are
+  not included.
+-->
+<resources>
+
+    <!-- No navigation bar. The physical keys of the top row already do back, recents and home (the close of the end
+         key), and at density 240 the bar takes 48 dp of 480 dp of height (10 %).
+         The Zinwa Q25, with the same screen, is also used with keys and no bar. This value goes into the vendor RRO,
+         and whether that RRO is applied on the phone is not confirmed. So qemu.hw.mainkeys=1, which means the same,
+         is also set in vendor.prop (DisplayPolicy.java and SystemUI StatusBar.java read that property after this
+         resource and let it override).
+         To show the bar again (without a reboot; the value persists): LineageSettings.System.FORCE_SHOW_NAVBAR=1. -->
+    <bool name="config_showNavigationBar">false</bool>
+
+    <!-- Without the bar, ViewConfiguration.hasPermanentMenuKey() answers "there is a menu key" (ViewConfiguration.java:
+         !hasNavigationBar). Some apps then hide their on-screen ⋮ menu button. The default assignment of the menu
+         (BlackBerry) key of this phone is recents (q20-keys.sh bb=recents), so with the button hidden there would be
+         no way to open the menu. 2 pins the answer to "no permanent menu key". The framework action bar and AppCompat
+         (API 19 and later) always show ⋮ whatever this value is. -->
+    <integer name="config_overrideHasPermanentMenuKey">2</integer>
+
+    <!-- Value for a build without sensors (Q20_WITH_SENSORS=false). In a build with sensors, overlay-sensors/ overrides it with true ("Sensors" in device.mk). -->
+    <bool name="config_supportAutoRotation">false</bool>
+
+    <!-- There is a notification LED (PM8922 RGB). Takes effect only with the lights HAL (Q20_WITH_LIGHTS). -->
+    <bool name="config_intrusiveNotificationLed">true</bool>
+
+    <!-- Value for a build without sensors. In a build with sensors, overlay-sensors/ overrides it with true and a brightness curve. -->
+    <bool name="config_automatic_brightness_available">false</bool>
+
+    <!-- Voice calls: the phone is Wi-Fi only for now. To become true when telephony is supported. -->
+    <bool name="config_voice_capable">false</bool>
+    <bool name="config_sms_capable">false</bool>
+
+    <!-- config_disableLockscreenByDefault is not set, in either flavour: LockPatternUtils.isLockScreenDisabled
+         ORs it with the user's stored choice, so with true Settings cannot select Swipe. The dev flavour turns the
+         lock screen off after a fresh installation with ro.lockscreen.disable.default instead ("Flavour" in
+         device.mk), which Settings can override. -->
+
+    <!-- Which physical keys wake the phone while the screen is off is set by the WAKE flag of the key layouts. -->
+
+    <!-- The wallpaper is never scaled. The framework default is 1.10: WallpaperController.java (zoomOutToScale) shows
+         the wallpaper magnified by that factor on the home screen and shrinks it towards 1 while the notification
+         shade opens (SystemUI's NotificationShadeDepthController calls setWallpaperZoomOut on every frame of the
+         pull, whether or not the phone can blur). SurfaceFlinger then draws the wallpaper layer scaled and filtered,
+         with a new transform on every frame of the gesture. With 1 the layer is drawn one to one and stays as it is.
+         On screen: the wallpaper no longer zooms when the shade opens, and it is shown at its own size instead of
+         10 % larger. From upstream's 12L tree (06c3f47). -->
+    <item name="config_wallpaperMaxScale" format="float" type="dimen">1</item>
+
+    <!-- One picture per task snapshot, not two. When an app leaves the screen WindowManager keeps a picture of it
+         for the recents screen and for the starting window of a warm start. The default (0.5) makes
+         TaskSnapshotPersister.java write a second, half-size JPEG next to the full one: a filtered scale and an
+         encode on a two-core CPU, and a second write to the storage, each time an app is left. 0 turns the second
+         copy off (mEnableLowResSnapshots); the recents screen then loads the full picture, which at 720x720 is
+         already small. Nothing changes on screen. From upstream's 12L tree (5d22c9d). -->
+    <item name="config_lowResTaskSnapshotScale" format="float" type="dimen">0</item>
+
+    <!-- Notification access from the first boot for the Hub of Mora 10 Launcher, the default home (apps.mk). -->
+    <string name="config_defaultListenerAccessPackages" translatable="false">io.github.giannoccarol.mora10</string>
+
+</resources>

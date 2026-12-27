@@ -7,13 +7,15 @@ import re
 import sys
 import time
 
-from . import VERSION, b2dlog, install, package, release as releaselib, transport, uninstall
+from . import VERSION, b2dlog, emmc as emmclib, install, package, release as releaselib, transport, uninstall
 from .transport import Refusal, StepFailed
 
 USAGE = """\
-bb2droid go        [--release FOLDER|ZIP] [--flavour standard|dev] [--dry-run]
+bb2droid go        [--release FOLDER|ZIP] [--flavour standard|dev] [--dry-run] [--storage sd|emmc]
+                   [--userdata-gib N] [--without-app] [--gpu-driver FOLDER | --without-gpu-driver]
 bb2droid install   --release FOLDER|ZIP [--flavour standard|dev] [--with-autostart] [--dry-run]
-                   [--wipe-android-data | --wipe-data]
+                   [--wipe-android-data | --wipe-data] [--storage sd|emmc] [--userdata-gib N] [--without-app]
+                   [--gpu-driver FOLDER | --without-gpu-driver]
 bb2droid guided    --release FOLDER|ZIP [--flavour standard|dev]
 bb2droid gui       [--release FOLDER|ZIP] [--flavour standard|dev]
 bb2droid uninstall [--keep-hook] [--blank-card] [--dry-run]
@@ -34,7 +36,9 @@ the phone and is written through it.
               rehearses a start, arms the boot chooser if the rehearsal passed, starts Android and waits for
               it. --dry-run ends after the screen and changes nothing. Run again after a stop, it continues
               from what the phone says.
-              It takes the options of install as well.
+              It takes the options of install as well. With --storage emmc nothing is written to the card,
+              no card phrase is asked (yes, under what is written and kept) and no restart is needed; a phone
+              installed on the internal storage is refused without it.
   install     checks the release files against release.json, looks at the phone (read-only) and refuses
               what it does not know, then places the boot chooser, its tools and the boot bundle, writes
               the card (after you type a phrase that says what is erased), and installs the Boot Chooser
@@ -65,6 +69,27 @@ Options
                         partition with its files are kept; Android formats the user data at its next start
   --wipe-data           on a card that already has this layout: erase THE WHOLE CARD and write it anew.
                         The BB10 partition with its files and the Android user data are lost
+  --storage sd|emmc     where Android goes: sd (default), the microSD card; emmc, the phone's internal
+                        storage, as files in BB10's own data partition (the release needs its eMMC files;
+                        docs/emmc-install.md). BB10 and its data stay untouched; no card is needed. With
+                        emmc, --wipe-android-data and --wipe-data both erase only Android's user data
+  --userdata-gib N      internal storage: GiB for Android's user data (1 to 12, default 4), taken from
+                        BB10's free space. A larger N on an installation makes it bigger in place,
+                        keeping Android's files (Android grows its file system at its next start); a
+                        smaller one is refused. The kernel's write fence limits it to about 6 GiB,
+                        unless the release says its kernel takes more (kernel patch 0153)
+  --without-app         leave the Boot Chooser app out: for a phone whose app installer does not take the
+                        unsigned app. The chooser then asks with its own dialog at every start of BB10 and
+                        is started from a root shell (boot-chooser.sh go)
+  --gpu-driver FOLDER   take the Adreno GPU driver's files from FOLDER instead of fetching them (by name, or
+                        in the source's layout vendor/lib/...; each is checked against the installer's
+                        SHA-256 values). No release image carries the driver: for the standard flavour the
+                        installer fetches its ten files from github.com/AdrianDC/proprietary_vendor_sony, at
+                        the commits the build uses, keeps them in cache/gpu-driver/ of the configuration
+                        folder, and has BB10 put them into the firmware area. A file that cannot be had
+                        refuses the installation before the phone is changed. For the dev flavour, whose
+                        images usually carry the driver, nothing is fetched unless this option is given
+  --without-gpu-driver  take no GPU driver: Android then renders in software (slow)
   --keep-hook           uninstall: leave an autostart hook the installer placed
   --blank-card          uninstall: overwrite the partition table of the card (typed confirmation)
   --dry-run             look and report what would be done; change nothing
@@ -76,6 +101,15 @@ Options
                         `config` of the configuration folder). The file is only passed to ssh.
   --show-phone-output   print what the phone answers on the terminal (it is never written to the log)
   --version, --help
+
+Configuration file (`config` in the configuration folder, key=value lines)
+  ssh_key=PATH          as --ssh-key
+  phone_address, host_address
+                        the phone's and this computer's address on the USB network (169.254.0.1, 169.254.0.2)
+  login_user=NAME, root_helper=PATH
+                        the Development Mode way in: ssh as NAME (devuser) and start the root shell with the
+                        helper PATH on the phone (/base/bin/__root); without them, ssh logs in as root
+  ssh_option=OPTION     one more ssh -o option (may be given several times)
 
 Environment
   BB2DROID_CONFIG_DIR   configuration folder (default ~/.config/bb2droid): config, known_hosts, logs/, cache/
@@ -130,6 +164,11 @@ def _parser():
     parser.add_argument('--with-autostart', action='store_true')
     parser.add_argument('--wipe-data', action='store_true')
     parser.add_argument('--wipe-android-data', action='store_true')
+    parser.add_argument('--storage', choices=('sd', 'emmc'), default='sd')
+    parser.add_argument('--userdata-gib', type=int)
+    parser.add_argument('--without-app', action='store_true')
+    parser.add_argument('--gpu-driver')
+    parser.add_argument('--without-gpu-driver', action='store_true')
     parser.add_argument('--keep-hook', action='store_true')
     parser.add_argument('--blank-card', action='store_true')
     parser.add_argument('--dry-run', action='store_true')
@@ -148,7 +187,7 @@ def _logs(config_dir, options, ui, here):
     names = sorted(name for name in (os.listdir(folder) if os.path.isdir(folder) else []) if name.endswith('.log'))
     if options.collect:
         argv, _kind = transport.ssh_command(config_dir, options.ssh_key)
-        phone = transport.Phone(argv, b2dlog.Log(None, 'logs'), here)
+        phone = transport.Phone(argv, b2dlog.Log(None, 'logs'), here, helper=transport.root_helper(config_dir))
         parts = []
         for name in ('boot.log', 'steps.log', 'handoff.log'):
             _status, output = phone.run('cat /var/addons/bb2droid/state/%s 2>/dev/null' % name)
@@ -175,11 +214,12 @@ def config_folder():
     return os.environ.get('BB2DROID_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.config', 'bb2droid')
 
 
-def main(arguments=None, outcome=None):
-    """Run one command. Returns the exit status. `outcome`, a dict when given (the guided installation passes
-    one), receives `why` (the word of a refusal or failure) and, for install, `acted` (the steps that acted or
-    would act), `restart` (the card was written: BB10 has to be restarted) and `phrase` (the phrase the card
-    step asks for, when known)."""
+def main(arguments=None, ui=None, outcome=None):
+    """Run one command. Returns the exit status. `ui` (say and ask, as Ui) lets the desktop installer show the
+    same run in its window. `outcome`, a dict when given (the guided installation passes one), receives `why`
+    (the word of a refusal or failure) and, for install, `acted` (the steps that acted or would act), `restart`
+    (the card was written: BB10 has to be restarted) and `phrase` (the phrase the card step asks for, when
+    known)."""
     parser = _parser()
     try:
         options = parser.parse_args(arguments)
@@ -197,7 +237,7 @@ def main(arguments=None, outcome=None):
         return 2
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     config_dir = config_folder()
-    ui = Ui()
+    ui = ui or Ui()
     if options.command == 'logs':
         try:
             return _logs(config_dir, options, ui, here)
@@ -207,9 +247,18 @@ def main(arguments=None, outcome=None):
     if options.command in ('install', 'guided') and not options.release:
         sys.stderr.write('%s needs --release FOLDER or --release ZIP\n\n' % options.command + USAGE)
         return 2
+    if options.gpu_driver and options.without_gpu_driver:
+        sys.stderr.write('--gpu-driver FOLDER (take the driver from there) and --without-gpu-driver (take none) '
+                         'exclude each other\n\n' + USAGE)
+        return 2
     if options.wipe_data and options.wipe_android_data:
         sys.stderr.write('--wipe-android-data (only the Android user data) and --wipe-data (the whole card) '
                          'exclude each other\n\n' + USAGE)
+        return 2
+    if options.userdata_gib is not None and (options.storage != 'emmc' or not
+                                             emmclib.MIN_USERDATA_GIB <= options.userdata_gib <= emmclib.MAX_USERDATA_GIB):
+        sys.stderr.write('--userdata-gib goes with --storage emmc and takes %d to %d\n\n'
+                         % (emmclib.MIN_USERDATA_GIB, emmclib.MAX_USERDATA_GIB) + USAGE)
         return 2
     if 'restart' in options.skip_check and options.command not in ('go', 'gui'):
         sys.stderr.write('--skip-check restart belongs to go\n\n' + USAGE)
@@ -226,7 +275,8 @@ def main(arguments=None, outcome=None):
     options.flavour = options.flavour or 'standard'
     outcome = {} if outcome is None else outcome
     log = b2dlog.Log(os.path.join(config_dir, 'logs'), options.command)
-    log.record('run', command=options.command, version=VERSION, dry=int(options.dry_run), flavour=options.flavour)
+    log.record('run', command=options.command, version=VERSION, dry=int(options.dry_run), flavour=options.flavour,
+               storage=options.storage)
     installer = None
     try:
         if options.command == 'install':
@@ -239,7 +289,7 @@ def main(arguments=None, outcome=None):
             log.record('release', result='ok', release=chosen.id, flavour=chosen.flavour, assets=count)
         argv, kind = transport.ssh_command(config_dir, options.ssh_key)
         log.record('transport', usb=kind)
-        phone = transport.Phone(argv, log, here, options.show_phone_output)
+        phone = transport.Phone(argv, log, here, options.show_phone_output, transport.root_helper(config_dir))
         if options.command == 'install':
             installer = install.Installer(phone, log, ui, chosen, options, os.path.join(config_dir, 'cache'))
             installer.run()

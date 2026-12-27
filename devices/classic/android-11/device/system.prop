@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The bb2droid Authors
+#
+# BlackBerry Classic (Q20): properties that go to /system/build.prop
+# The reference-tree tags are explained at the top of BoardConfig.mk.
+
+# No eBPF (3.4 kernel). The bpfloader and netd patches of LineageOS-UL read this property
+# (android_system_bpf@8a936bb877, android_system_netd@e3c9266d2c). Its default is true, so it must be present.
+# [klte][jf][htc] set it in build.prop, [flo] in init.rc. bpfloader and netd are system-side
+# processes; the same value is in system.prop and vendor.prop (so it survives when only one of the
+# partitions is replaced).
+ro.kernel.ebpf.supported=false
+
+# Binary XML off [flo][htc]. Text XML instead of the ABX of 12L (debugging, compatibility with old tools).
+persist.sys.binary_xml=false
+
+# iorapd and perfetto read-ahead off [htc]. 3.4 lacks the perfetto trace sources.
+ro.iorapd.enable=false
+
+# fdsan only warns [flo]. Old blobs break the fd ownership rules.
+debug.fdsan=warn_once
+
+# ART: dex2oat swap off [flo][htc]
+dalvik.vm.dex2oat-swap=false
+
+# ART: after boot (sys.boot_completed=1), app installs, updates and background dexopt use one dex2oat thread.
+# One core then stays free for the UI even while the Play Store updates all Google apps at once
+# after the first sign-in (seen on the phone: dex2oat32 at 100 %, load average 12). The price is a
+# longer compilation. Boot-time dexopt keeps two threads.
+# installd reads the value every time it starts dex2oat (frameworks/native/cmds/installd/run_dex2oat.cpp),
+# so it can be tried and reverted at once with setprop.
+dalvik.vm.dex2oat-threads=1
+dalvik.vm.boot-dex2oat-threads=2
+
+# ART: dex2oat runs on CPU0 only after boot, so that CPU1 stays free for the UI while apps are
+# installed or updated; at boot (first-boot dexopt) it may use both cores. installd passes the value
+# to dex2oat as --cpu-set (frameworks/native/cmds/installd/dexopt.cpp). Seen in
+# unlegacy-devices/android_device_samsung_jf-common@c602f8ff (docs/performance-research.md, item 5).
+dalvik.vm.dex2oat-cpu-set=0
+dalvik.vm.boot-dex2oat-cpu-set=0,1
+
+# The UI thread and the RenderThread of the app on screen run SCHED_FIFO
+# (ActivityManagerService.java, sys.use_fifo_ui), so they preempt dex2oat, sync and background apps.
+# The kernel's global RT limit (950 ms of each second) bounds a thread that spins. From
+# followmsi/android_device_asus_flo@34e0b2dd (LineageOS 18.1 on APQ8064, item 2).
+sys.use_fifo_ui=1
+
+# At most three background services start at once after boot (ActiveServices.java; 8 when the
+# property is 0 on a non-low-RAM device): the BOOT_COMPLETED storm competes less with the first
+# minutes of use (item 14).
+ro.config.max_starting_bg=3
+
+# ART: no mini debug info. Android 11 turns both on (build/make/target/product/runtime_libart.mk, in
+# /system/etc/prop.default, which init loads before this file): the JIT of every app then builds and
+# xz-packs symbol files for the methods it compiles, and dex2oat on the phone adds a packed symbol
+# section to each file it writes. Both cost CPU time on a two-core phone and only serve native stack
+# traces of Java frames. From upstream's 12L tree (24f5d74). zygote reads the first at its start.
+dalvik.vm.minidebuginfo=false
+dalvik.vm.dex2oat-minidebuginfo=false
+
+# SystemUI: the scrim behind the unlocked shade is opaque for the whole pull and the shade window is
+# marked opaque while it is, so that SurfaceFlinger does not compose the home screen or the app
+# under it (frameworks_base-q20-opaque-shade-11.patch). On screen what is behind the shade turns
+# black at once instead of darkening gradually. Read once, when SystemUI starts; "false" (setprop,
+# then a restart of SystemUI) gives the stock fade back.
+persist.sysui.opaque_shade_scrim=true

@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2012 The Android Open Source Project
+# Copyright The bb2droid Authors
+#
+# BlackBerry Classic (Q20): USB configuration (the 3.4 android gadget: /sys/class/android_usb, adb over FunctionFS)
+#
+# Modelled on: followmsi/android_device_asus_flo@309119c1 rootdir/etc/init.flo.usb.rc
+# Assumes: CONFIG_USB_G_ANDROID, FunctionFS inside the android gadget (f_fs, v1 descriptors), the
+# gadget controller ci13xxx_msm (msm_hsusb). Kernel patches 0092 (adbd starting or stopping while adb
+# is not in the function list) and 0093 (MTP descriptor with ACM in front) of kernel/msm8960.
+# adbd: daemon/usb_legacy.cpp of the adb sources (system/core/adb in Android 11,
+# packages/modules/adb in 12L) is the old FunctionFS path, and usb_ffs.cpp falls back to v1
+# descriptors. With ro.adb.nonblocking_ffs=0, usb_init() takes that path.
+# docs/hardware/usb.md in the repository describes the modes below and how to test them.
+#
+# There is no USB gadget HAL (android.hardware.usb.gadget is for configfs kernels), so the framework's
+# UsbDeviceManager uses its legacy handler: it sets sys.usb.config and waits up to one second for
+# sys.usb.state to take the same value. Before every change it sets "none" first. With "USB
+# debugging" off, "charging only" is "mtp" with the data locked (UsbDeviceManager
+# getChargingFunctions); with it on, "adb".
+#
+# Three modes, chosen by sys.usb.configfs (an int property; the framework does not read it):
+#   0  normal Android USB (standard images, and dev images without androidboot.q20.usb). The rules of
+#      AOSP's /system/etc/init/hw/init.usb.rc (none, adb, accessory, audio_source) and those below.
+#   2  androidboot.q20.usb=acm, dev only (init.classic.dev.rc): one ACM serial port with a root
+#      shell, nothing else.
+#   3  androidboot.q20.usb=acm-first, dev only (init.classic.dev.rc): the ACM serial port with the
+#      root shell first, then the functions Android's USB settings choose (acm,mtp / acm,mtp,adb /
+#      acm,ptp / ...).
+#
+# USB identity (docs/hardware/usb.md, "USB identity"):
+#   mode 0  18D1 (Google's shared IDs, as [flo]): 4EE1 mtp, 4EE2 mtp,adb, 4EE5 ptp, 4EE6 ptp,adb,
+#           4EE7 adb (AOSP rule), 4EE8 midi, 4EE9 midi,adb; device class 0 (per interface)
+#   mode 2  0525:A4A7 (the ID of the Linux serial gadget in CDC ACM mode), device class 2
+#   mode 3  1D6B:0104 (the Linux Foundation's "Multifunction Composite Gadget") for every
+#           composition, device class EF/02/01 (interface association, needed by Windows for ACM in
+#           a composite device). One ID for all, so a computer keeps the same name for the port
+#   Strings in every mode: manufacturer ro.product.manufacturer, product ro.product.model, serial
+#   ro.serialno (androidboot.serialno, Q20LINEAGE in the boot configurations; without it a fixed
+#   string, never a number that identifies the phone). They are written once, in "on init", before
+#   the first enable, so every enumeration of a boot shows the same strings.
+#
+# No composition here names mass_storage, cdrom, diag, serial, rmnet*, mbim, qdss, ccid, rndis_qc or
+# ncm. mass_storage and cdrom would hand a block device to the computer; the others are Qualcomm
+# functions that reach the modem over SMD (diag gives a computer the modem's diagnostic port, through
+# which its calibration items can be written). android/hosttest checks that they stay out.
+# rndis (USB tethering) is out of scope for now; when needed, take it from the same file of flo.
+#
+# When adbd starts: its service definition is updatable, so it starts only after
+# perform_apex_config in post-fs-data (/system/bin/adbd is not in the image; the override
+# definition of /apex/com.android.adbd/etc/init.rc arrives at that point).
+# While adb (FunctionFS) is in the function list, the kernel keeps the whole gadget disconnected until
+# adbd has written its descriptors, and disconnects it again whenever adbd stops (android.c
+# ffs_function_enable, functionfs_closed_callback). In mode 3 that includes the ACM port.
+# Problems before that cannot be seen over adb. The ACM serial shell of the dev flavour is for
+# those (init.classic.dev.rc, which only a dev image has).
+#
+
+# Strings before the first enable, in every mode (see above). They used to be written in "on boot",
+# after the ACM gadget of mode 2 had enumerated with the kernel's default manufacturer and product
+# strings, so a later enumeration in the same boot showed other names to the computer.
+on init
+    write /sys/class/android_usb/android0/iManufacturer ${ro.product.manufacturer}
+    write /sys/class/android_usb/android0/iProduct ${ro.product.model}
+    write /sys/class/android_usb/android0/iSerial ${ro.serialno:-Q20LINEAGE}
+    write /sys/class/android_usb/android0/f_rndis/manufacturer BlackBerry
+    write /sys/class/android_usb/android0/f_rndis/vendorID 18D1
+    write /sys/class/android_usb/android0/f_rndis/wceis 1
+
+on fs
+    mkdir /dev/usb-ffs 0770 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
+
+    # The f_fs of 3.4 has no AIO [flo]
+    setprop sys.usb.ffs.aio_compat 1
+    setprop persist.adb.nonblocking_ffs 0
+    setprop ro.adb.nonblocking_ffs 0
+
+# ---------------------------------------------------------------------------------------------------
+# Mode 0: normal Android USB. "none" and "adb" are in AOSP's init.usb.rc (having them here too would
+# run them twice and make USB enumerate twice in a row [flo has none either]); "functions adb" goes to
+# FunctionFS thanks to f_ffs/aliases above (functions_store in the kernel's android.c).
+# Each rule writes the device class: the function list can only change with the gadget disabled, and
+# the class stays as the previous composition left it otherwise.
+# ---------------------------------------------------------------------------------------------------
+on property:sys.usb.config=mtp && property:sys.usb.configfs=0
+    stop adbd
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 4EE1
+    write /sys/class/android_usb/android0/bDeviceClass 0
+    write /sys/class/android_usb/android0/bDeviceSubClass 0
+    write /sys/class/android_usb/android0/bDeviceProtocol 0
+    write /sys/class/android_usb/android0/functions mtp
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state ${sys.usb.config}
+
+on property:sys.usb.config=mtp,adb && property:sys.usb.configfs=0
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 4EE2
+    write /sys/class/android_usb/android0/bDeviceClass 0
+    write /sys/class/android_usb/android0/bDeviceSubClass 0
+    write /sys/class/android_usb/android0/bDeviceProtocol 0
+    write /sys/class/android_usb/android0/functions mtp,adb
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state ${sys.usb.config}
+
+on property:sys.usb.config=ptp && property:sys.usb.configfs=0
+    stop adbd
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 4EE5
+    write /sys/class/android_usb/android0/bDeviceClass 0
+    write /sys/class/android_usb/android0/bDeviceSubClass 0
+    write /sys/class/android_usb/android0/bDeviceProtocol 0
+    write /sys/class/android_usb/android0/functions ptp
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state ${sys.usb.config}
+
+on property:sys.usb.config=ptp,adb && property:sys.usb.configfs=0
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 4EE6
+    write /sys/class/android_usb/android0/bDeviceClass 0
+    write /sys/class/android_usb/android0/bDeviceSubClass 0
+    write /sys/class/android_usb/android0/bDeviceProtocol 0
+    write /sys/class/android_usb/android0/functions ptp,adb
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state ${sys.usb.config}
+
+# MIDI: f_midi registers an ALSA card while the function is bound; UsbDeviceManager reads its numbers
+# from f_midi/alsa. flo's rule for "midi" also starts adbd; this one does not.
+on property:sys.usb.config=midi && property:sys.usb.configfs=0
+    stop adbd
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 4EE8
+    write /sys/class/android_usb/android0/bDeviceClass 0
+    write /sys/class/android_usb/android0/bDeviceSubClass 0
+    write /sys/class/android_usb/android0/bDeviceProtocol 0
+    write /sys/class/android_usb/android0/functions midi
+    write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state ${sys.usb.config}
+
+on property:sys.usb.config=midi,adb && property:sys.usb.configfs=0
+    write /sys/class/android_usb/android0/enable 0
+    write /sys/class/android_usb/android0/idVendor 18D1
+    write /sys/class/android_usb/android0/idProduct 4EE9
+    write /sys/class/android_usb/android0/bDeviceClass 0
+    write /sys/class/android_usb/android0/bDeviceSubClass 0
+    write /sys/class/android_usb/android0/bDeviceProtocol 0
+    write /sys/class/android_usb/android0/functions midi,adb
+    write /sys/class/android_usb/android0/enable 1
+    start adbd
+    setprop sys.usb.state ${sys.usb.config}
+
+# ---------------------------------------------------------------------------------------------------
+# Modes 2 and 3, the ACM serial root shell of the dev flavour, with their gadget rules:
+# init.classic.dev.rc, which only a dev image has. A standard image never leaves mode 0.
+# ---------------------------------------------------------------------------------------------------

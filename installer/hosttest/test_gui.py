@@ -165,7 +165,7 @@ class Plan(unittest.TestCase):
         chosen, found = choices(target='emmc')
         said = guiplan.problems(chosen, found, W['work'])
         self.assertEqual(len(said), 1, said)
-        self.assertIn('Not available: Android runs from the microSD card only.', said[0])
+        self.assertIn('Not available in this window: it installs on the microSD card only.', said[0])
         with self.assertRaises(ValueError):
             guiplan.command_words(chosen, found)
         chosen, found = choices(target='boot0')
@@ -686,7 +686,7 @@ class Window(Engine, base.Case):
         with unittest.mock.patch.object(self.gui.messagebox, 'showerror') as shown:
             window.start(False)
         self.assertIsNone(window.run, 'nothing was started')
-        self.assertIn('Not available: Android runs from the microSD card only.', shown.call_args[0][1])
+        self.assertIn('Not available in this window: it installs on the microSD card only.', shown.call_args[0][1])
         self.assertEqual(phone.calls(), [])
 
     def test_a_folder_of_releases_is_offered_line_by_line(self):

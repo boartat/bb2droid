@@ -166,10 +166,23 @@ endif
 #     the late mount_all when userdata cannot be encrypted ("q20-boot.sh data-fstab" chooses).
 #   - /vendor/etc/fstab.classic.ram: for mount_all in the configuration that keeps userdata in
 #     tmpfs (androidboot.q20.data=ram).
+# Q20_STORAGE=emmc takes the fstab of the installation on the internal storage (fstab.classic.emmc) for all of them;
+# the default sd is the microSD card.
+Q20_STORAGE ?= sd
+ifeq ($(Q20_STORAGE),emmc)
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/rootdir/etc/fstab.classic.emmc:$(TARGET_COPY_OUT_RAMDISK)/fstab.classic \
+    $(LOCAL_PATH)/rootdir/etc/fstab.classic.emmc:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.classic \
+    $(LOCAL_PATH)/rootdir/etc/fstab.classic.emmc:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.classic.plain
+else ifeq ($(Q20_STORAGE),sd)
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.classic:$(TARGET_COPY_OUT_RAMDISK)/fstab.classic \
     $(LOCAL_PATH)/rootdir/etc/fstab.classic:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.classic \
-    $(LOCAL_PATH)/rootdir/etc/fstab.classic.plain:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.classic.plain \
+    $(LOCAL_PATH)/rootdir/etc/fstab.classic.plain:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.classic.plain
+else
+$(error Q20: Q20_STORAGE must be sd or emmc, not '$(Q20_STORAGE)')
+endif
+PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.classic.ram:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.classic.ram \
     $(LOCAL_PATH)/rootdir/etc/init.classic.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.classic.rc \
     $(LOCAL_PATH)/rootdir/etc/init.classic.usb.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.classic.usb.rc \
@@ -288,6 +301,14 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.nfc.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.xml \
     $(LOCAL_PATH)/nfc-q10/libnfc-nci.conf:$(TARGET_COPY_OUT_VENDOR)/etc/libnfc-nci.conf
+
+# The default wallpaper. Not a resource overlay: LineageOS's own is in the product partition's overlay, which wins over
+# this device's (vendor). WallpaperManager.openDefaultWallpaper reads this property first.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/wallpaper/naples.webp:$(TARGET_COPY_OUT_SYSTEM)/media/naples-wallpaper.webp
+
+PRODUCT_SYSTEM_PROPERTIES += \
+    ro.config.wallpaper=/system/media/naples-wallpaper.webp
 
 # The clock widget of the default home screen (naplesclock/Android.bp).
 PRODUCT_PACKAGES += \

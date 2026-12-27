@@ -795,7 +795,8 @@ class Implementation(unittest.TestCase):
             script = source.read()
         self.assertIn('dir=/data/vendor/wifi\n\tdst=$dir/q20-nvram_net.txt\n', script)
         self.assertIn('> "$dst.tmp"', script)
-        self.assertIn('cat /sys/class/block/mmcblk0p4/size', script)
+        self.assertIn('\nQ20_DATA_SIZE=/sys/class/block/mmcblk0p4/size\n', script)
+        self.assertIn('cat "$Q20_DATA_SIZE"', script)
         with open(os.path.join(policy, 'q20_boot.te'), encoding='utf-8') as source:
             self.assertIn('type_transition q20_firmware wifi_vendor_data_file:file q20_wifi_nvram_file;', source.read())
         with open(os.path.join(policy, 'property_contexts'), encoding='utf-8') as source:
@@ -1334,7 +1335,7 @@ class FirmwareImport(unittest.TestCase):
         self.assertNotIn(KEY_SLOT, kmsg)
         # While the copy of the area exists it is for root alone.
         with open(BOOT_SH, encoding='utf-8') as source:
-            self.assertIn('if ! (umask 077; dd if="$disk" of="$area" bs=1048576 skip=1 count=3 2>/dev/null) ||', source.read())
+            self.assertIn('if ! (umask 077; dd if="$disk" of="$area" bs=4096 skip="$Q20_AREA_AT" count=768 2>/dev/null) ||', source.read())
 
     def test_a_changed_byte(self):
         files = self.all_files()
@@ -2798,7 +2799,8 @@ class SuccessMarker(unittest.TestCase):
         self.assertEqual([line for line in uses if 'head -c' not in line],
                          ['[ -f "$Q20_MARKER_KEY" ] && [ ! -L "$Q20_MARKER_KEY" ] || return 1'] + writer)
         readers = [line for line in uses if 'head -c' in line]
-        self.assertEqual(len(readers), 3)
+        # (the fourth: boot-ok-check on the internal storage, whose answer goes into marker.img)
+        self.assertEqual(len(readers), 4)
         for line in readers:
             self.assertIn('head -c 64 "$Q20_MARKER_KEY"', line)
 
@@ -3091,8 +3093,8 @@ class MarkerKeyImport(unittest.TestCase):
         self.assertEqual(re.findall(r'\bmv .*', code), ['mv -f "$new" "$Q20_MARKER_KEY"; then'])
         # the card is only read, with dd, at the area's place; no command substitution holds key bytes
         self.assertEqual(re.findall(r'\bdd .*?2>/dev/null', code),
-                         ['dd if="$disk" bs=4096 skip=256 count=1 2>/dev/null',
-                          'dd if="$disk" bs=4096 skip=$((256 + $2 / 4096)) count=1 2>/dev/null'])
+                         ['dd if="$disk" bs=4096 skip="$Q20_AREA_AT" count=1 2>/dev/null',
+                          'dd if="$disk" bs=4096 skip=$((Q20_AREA_AT + $2 / 4096)) count=1 2>/dev/null'])
         for word in ('of=', 'mount ', 'umount', 'mke2fs', 'mkdir', 'cp ', 'cat ', 'echo "$line"', '$4"; }', 'say "$'):
             self.assertNotIn(word, code, word)
         for found in re.findall(r'\$\(([^()]*(?:\([^()]*\)[^()]*)*)\)', code):
@@ -3512,7 +3514,17 @@ class DeviceTree(unittest.TestCase):
         self.assertNotIn('encrypt', ' '.join(plain + lines('fstab.classic.ram')))
         device = self.text('device.mk')
         for name in ('fstab.classic', 'fstab.classic.plain', 'fstab.classic.ram'):
-            self.assertIn('$(LOCAL_PATH)/rootdir/etc/%s:$(TARGET_COPY_OUT_VENDOR)/etc/%s \\\n' % (name, name), device)
+            self.assertRegex(device, re.escape('$(LOCAL_PATH)/rootdir/etc/%s:$(TARGET_COPY_OUT_VENDOR)/etc/%s'
+                                               % (name, name)) + r'(?: \\)?\n')
+        # Q20_STORAGE=emmc: the same lines without the flag, on the devices q20-emmc-init makes.
+        emmc = '\n'.join(lines('fstab.classic.emmc'))
+        self.assertNotIn('mmcblk0', emmc)
+        for part, dm in (('p2', '0'), ('p3', '1'), ('p4', '2')):
+            emmc = emmc.replace('/dev/block/dm-' + dm, '/dev/block/mmcblk0' + part)
+        self.assertEqual(emmc.split('\n'), [line for line in plain if not line.startswith('#')])
+        for place in ('RAMDISK)/fstab.classic', 'VENDOR)/etc/fstab.classic', 'VENDOR)/etc/fstab.classic.plain'):
+            self.assertEqual(device.count('rootdir/etc/fstab.classic.emmc:$(TARGET_COPY_OUT_' + place + ' ') +
+                             device.count('rootdir/etc/fstab.classic.emmc:$(TARGET_COPY_OUT_' + place + '\n'), 1, place)
         # vold's defaults are kept: the kernel has neither Adiantum nor the sector-size option of dm-crypt.
         for top, _, names in os.walk(DEVICE):
             for name in names:

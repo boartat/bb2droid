@@ -130,6 +130,10 @@ static int make_window(void)
     s.set_window_property_iv(win, SCREEN_PROPERTY_USAGE, &value);
     value = SCREEN_FORMAT_RGBX8888;
     s.set_window_property_iv(win, SCREEN_PROPERTY_FORMAT, &value);
+    /* BB10 holds off the display timeout while a window with this idle mode is visible. Android needs a lit panel at
+     * the handoff, and the waits before it are longer than the timeout. */
+    value = SCREEN_IDLE_MODE_KEEP_AWAKE;
+    s.set_window_property_iv(win, SCREEN_PROPERTY_IDLE_MODE, &value);
     if (s.get_window_property_iv(win, SCREEN_PROPERTY_SIZE, size) == 0 && size[0] >= 320 && size[1] >= 320) {
         W = size[0];
         H = size[1];
@@ -220,6 +224,7 @@ static void screen_event(screen_event_t e)
         s.get_event_property_iv(e, SCREEN_PROPERTY_KEY_SYM, &sym);
         key_event(flags, sym);
         break;
+#ifndef BB2DROID_NO_TRACKPAD    /* the Q10 has none, and older SDK headers do not name the displacement */
     case SCREEN_EVENT_JOYSTICK:
         /* the Classic trackpad: vertical motion moves the focus, a press selects (format not seen on the device yet) */
         s.get_event_property_iv(e, SCREEN_PROPERTY_DISPLACEMENT, disp);
@@ -230,6 +235,7 @@ static void screen_event(screen_event_t e)
         else if (joy_acc <= -4) { ui_key(UK_UP); joy_acc = 0; }
         if (buttons) ui_key(UK_SELECT);
         break;
+#endif
     case SCREEN_EVENT_CLOSE:
         note("window closed");
         exit(0);

@@ -34,6 +34,7 @@ def _either(*checks):
 
 
 _sha256 = re.compile(r'[0-9a-f]{64}\Z')
+_crc32 = re.compile(r'[0-9a-f]{8}\Z')
 _mode = re.compile(r'[d-][rwxsStT-]{9}\Z')
 _release = re.compile(r'[0-9]{1,4}(\.[0-9]{1,4}){1,2}(-[a-z][a-z0-9]{0,11})?\Z')
 _bit = _words('0', '1')
@@ -46,27 +47,40 @@ _WHY = _words(
     'record', 'armed', 'enable', 'state', 'rm', 'no-card', 'size', 'mounted', 'read', 'beyond-card',
     'readback', 'noapp', 'staged-differs', 'exists', 'no-native', 'owner', 'copy', 'external',
     'not-placed', 'moved', 'unverifiable', 'changed', 'unlock',
+    # the internal storage (eMMC) of the fork
+    'not-file', 'prepare', 'map', 'beyond-file', 'no-key', 'grow',
     # refusals and failures the installer itself states
     'release', 'autoroot', 'firmware', 'legacy', 'unmanaged', 'flow', 'battery', 'space', 'small-card',
     'not-confirmed', 'transport', 'phone-script', 'usb', 'key', 'cert', 'flavour', 'no-hook-asset',
     'not-bb2droid-card', 'nothing-installed', 'phone-locked',
+    'no-emmc-asset', 'emmc-space', 'emmc-size', 'emmc-map', 'emmc-files', 'emmc-fence',
+    # the Adreno user-space driver of the fork: a file that cannot be had, or is not the expected one
+    'gpu-driver',
     # `bb2droid go`
-    'no-phone', 'restart', 'chooser-off', 'rehearsal', 'start', 'no-android', 'interrupted')
+    'no-phone', 'restart', 'chooser-off', 'rehearsal', 'start', 'no-android', 'interrupted',
+    # `bb2droid go` of the fork: the phone has Android on the other storage than the one asked for
+    'other-storage')
 
 GRAMMAR = {
     'result': _words('ok', 'fail', 'skip', 'done', 'would-act', 'refused', 'failed'),
     'why': _WHY,
     'action': _words('none', 'kept', 'created', 'set', 'cleared', 'placed', 'removed', 'left',
-                     'noted-external', 'noted-none', 'written', 'verified', 'blanked'),
+                     'noted-external', 'noted-none', 'written', 'verified', 'blanked', 'grown'),
     'state': _words('ok', 'missing', 'differs', 'absent', 'empty', 'managed', 'unmanaged', 'set', 'unset',
                     'current', 'other', 'unrecorded', 'none', 'writing', 'updating', 'written', 'installing', 'installed', 'removing',
-                    'unknown', 'locked', 'unlocked'),
+                    'unknown', 'locked', 'unlocked', 'present', 'offered'),
     'mstate': _words('installing', 'installed', 'removing', 'none', 'bad'),
     'name': _words('bide-msm8x60', 'trustzone-msm8x60', 'sha256-file', 'boot-chooser.sh', 'start.sh',
                    'handoff-loader', 'pmem-object', 'tzwdt-state', 'physmem-read', 'boot.bundle',
                    'addon', 'channel', 'rundir', 'appdir', 'app', 'hook', 'sticky',
                    'probe', 'tools', 'firmware', 'card', 'finish', 'begin', 'remove', 'dirs', 'final',
                    'wifi-fw', 'wifi-cal', 'bt-patch', 'gpu-pm4p5', 'marker-key', 'wifi-bt',
+                   # the Adreno user-space driver of the fork: the installer's step and the slots of the area
+                   'gpu-drv', 'adreno-egl', 'adreno-gles2', 'adreno-gles1', 'adreno-eglsub', 'adreno-q3d',
+                   'adreno-s3d', 'adreno-gsl', 'adreno-utils', 'adreno-sc', 'adreno-stl',
+                   'system', 'vendor', 'userdata', 'emmc', 'emmc-map', 'emmc.map', 'emmc-update', 'bundle', 'marker',
+                   # the chooser's dialog at boot, which --without-app turns on (fork)
+                   'dialog',
                    # the stages of `bb2droid go`
                    'release', 'phone', 'plan', 'confirm', 'install', 'restart', 'rehearsal', 'arm', 'start',
                    'handoff', 'android'),
@@ -77,6 +91,7 @@ GRAMMAR = {
     'class': _words('same', 'other-layout', 'blank', 'foreign'),
     'command': _words('install', 'uninstall', 'status', 'logs', 'go'),
     'flavour': _words('standard', 'dev'),
+    'storage': _words('sd', 'emmc'),
     'usb': _words('ok', 'override'),
     'serve': _words('running', 'stopped', 'off'),
     'last': _words('none', 'rehearsal-ok', 'launch', 'android-ok', 'stopped'),
@@ -105,6 +120,16 @@ GRAMMAR = {
     'id': _number(6),
     'seek': _number(7),
     'mib': _number(7),
+    # the extent map of the internal storage: sector numbers and sizes, never a name or a path
+    'offset': _number(10),
+    'first': _number(10),
+    'sector': _number(10),
+    'sectors': _number(10),
+    'inplace': _bit,
+    'extents': _number(4),
+    'crc32': lambda value: bool(_crc32.match(value)),
+    'userdata': _number(12),
+    'map': _either(lambda value: bool(_sha256.match(value)), _words('none')),
     'autoroot': _bit, 'flow': _bit, 'lock': _bit, 'mounted': _bit, 'present': _bit, 'dry': _bit, 'armed': _bit,
 }
 
@@ -127,7 +152,8 @@ STEPS = {
     'firmware': _COMMON + ('name', 'sha256', 'size'),
     'sticky': _COMMON + ('state', 'action'),
     'app': _COMMON + ('state',),
-    'disarm': _COMMON, 'app-check': _COMMON, 'app-record': _COMMON, 'card-state': _COMMON,
+    'dialog': _COMMON + ('state',), 'dialog-state': _COMMON,
+    'disarm': _COMMON, 'armed': _COMMON + ('state',), 'armed-state': _COMMON, 'app-check': _COMMON, 'app-record': _COMMON, 'card-state': _COMMON,
     'sticky-check': _COMMON,
     'card-manifest': ('state', 'mbr', 'system', 'vendor', 'cert'),
     'card-begin': _COMMON, 'card-done': _COMMON,
@@ -139,6 +165,24 @@ STEPS = {
     'fw-check': _COMMON + ('header', 'area'), 'fw-compose': _COMMON + ('header', 'area'),
     'fw-manifest': ('state', 'header', 'area'),
     'fw-state': _COMMON, 'fw-begin': _COMMON, 'fw-done': _COMMON, 'fw-drop': _COMMON,
+    # the internal storage (installer/phone/emmc.sh, step.sh)
+    'emmc': _COMMON + ('free_kb',),
+    'emmc-file': ('name', 'state', 'bytes'),
+    'emmc-create': _COMMON + ('name', 'action'),
+    'emmc-range': ('id', 'sha256'),
+    'emmc-put': _COMMON + ('seek', 'mib'),
+    'emmc-area': _COMMON,
+    'emmc-marker': _COMMON + ('state',),
+    'emmc-grow': _COMMON + ('action',),
+    'emmc-device': ('offset', 'size'),
+    'emmc-mfile': ('name', 'bytes', 'inplace'),
+    'emmc-extent': ('name', 'first', 'sector', 'sectors'),
+    'emmc-map-crc': ('crc32', 'extents'),
+    'emmc-map': _COMMON + ('sha256',),
+    'emmc-remove': _COMMON,
+    'emmc-manifest': ('state', 'system', 'vendor', 'userdata', 'map'),
+    'emmc-state': _COMMON, 'emmc-begin': _COMMON, 'emmc-done': _COMMON, 'emmc-drop': _COMMON,
+    'storage': _COMMON + ('storage',), 'storage-state': _COMMON,
     'phone-lock': _COMMON + ('state',),
     'hook': _COMMON + ('found', 'record', 'same', 'action'),
     'finish': _COMMON,
@@ -150,7 +194,7 @@ STEPS = {
     'leftover': ('name', 'present'),
     'leftovers': _COMMON,
     # written by the installer itself
-    'run': ('command', 'version', 'dry', 'flavour'),
+    'run': ('command', 'version', 'dry', 'flavour', 'storage'),
     'transport': ('usb',),
     'release': ('result', 'why', 'release', 'flavour', 'assets'),
     'step': ('name', 'result', 'why', 'seconds'),

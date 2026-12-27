@@ -66,6 +66,13 @@ def remember_key(config_dir, path):
 
 def run(options, config_dir, here, ui):
     try:
+        # Fork: the guided installation knows the microSD card only (its questions and its last words are about
+        # the card). The internal storage is installed with `go --storage emmc`, `install --storage emmc` or the
+        # desktop installer.
+        if getattr(options, 'storage', 'sd') != 'sd' or getattr(options, 'userdata_gib', None) is not None:
+            raise Refusal('usage', 'guided installs on the microSD card only; for the internal storage use '
+                          '`bb2droid go --storage emmc`, `bb2droid install --storage emmc` or the desktop installer '
+                          '(docs/emmc-install-guide.md)')
         return Guide(options, config_dir, here, ui).run()
     except Refusal as problem:
         ui.say('')
@@ -109,9 +116,12 @@ class Guide:
     def install_words(self):
         options, words = self.options, ['install', '--release', self.folder, '--flavour', self.flavour]
         for flag, word in ((options.with_autostart, '--with-autostart'), (options.wipe_data, '--wipe-data'),
-                           (options.wipe_android_data, '--wipe-android-data')):
+                           (options.wipe_android_data, '--wipe-android-data'),
+                           (getattr(options, 'without_gpu_driver', False), '--without-gpu-driver')):
             if flag:
                 words.append(word)
+        if getattr(options, 'gpu_driver', None):
+            words += ['--gpu-driver', options.gpu_driver]
         return words + self.extra()
 
     # ---- 1. the release ----
@@ -170,10 +180,10 @@ class Guide:
         """status, then a dry run, until both pass or the user stops. Returns the dry run's outcome or None."""
         for _attempt in range(ATTEMPTS):
             self.heading('The phone (read-only)')
-            if cli.main(['status'] + self.extra()) == 0:
+            if cli.main(['status'] + self.extra(), ui=self.ui) == 0:
                 self.heading('What the installation would do (dry run: nothing is changed)')
                 dry = {}
-                if cli.main(self.install_words() + ['--dry-run'], dry) == 0:
+                if cli.main(self.install_words() + ['--dry-run'], ui=self.ui, outcome=dry) == 0:
                     return dry
             self.say('', 'Fix what is said above, then press Return to look at the phone again,',
                      'or type q and press Return to stop. Nothing was changed.')
@@ -229,7 +239,7 @@ class Guide:
         for _attempt in range(ATTEMPTS):
             self.heading('Installing')
             outcome = {}
-            status = cli.main(self.install_words(), outcome)
+            status = cli.main(self.install_words(), ui=self.ui, outcome=outcome)
             written = written or bool(outcome.get('restart'))
             if status == 0 or outcome.get('why') != 'phone-locked':
                 return status, written

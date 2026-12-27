@@ -17,6 +17,8 @@ bb2droid-<release>-<flavour>:
   - the licence and notice texts: LICENSE, NOTICE, THIRD-PARTY-NOTICES.md, the texts in LICENSES/
     and bb10/boot-chooser-app/FONT-LICENSE.txt (the font of the app);
   - README.txt, made here, and "Install bb2droid.command" (installer/macos/install-bb2droid.command);
+  - fork: android-update.txt, made here, for a release with the files of the internal storage: what
+    Android's own updater needs to know of the zip (update_list() below, docs/update-from-android.md);
   - SHA256SUMS of every other file.
 Next to the zip it writes OUT.zip.sha256 ("<sha256>  <name of the zip>", for shasum -a 256 -c).
 
@@ -31,6 +33,10 @@ Refused (exit status 3, nothing left behind):
     a debug ramdisk, images signed with the public AOSP test certificate, a kernel with /dev/mem
     or with a225p5_pm4.fw, or files that must not be published. Such a zip is for your own
     phone: its README.txt says so in its first lines. Never publish it;
+  - fork: a standard release that says it is signed with the public AOSP test keys
+    (signing=aosp-test-keys in release-info.txt, written by assemble.py --test-keys) is for
+    publication with those keys. Its top folder gets -test-keys at the end, README.txt says what
+    the signature is worth, and a zip whose own name does not contain test-keys is refused;
   - an output that exists already.
 
 The same inputs give the same bytes: the entries are in the order of their names, every entry
@@ -60,7 +66,9 @@ from lib import package as packagelib, release as releaselib  # noqa: E402
 from lib.transport import Refusal  # noqa: E402
 
 # What installer/bb2droid loads or sends to the phone at run time (a host test compares this with the modules).
-INSTALLER = ('installer/bb2droid', 'installer/lib/*.py', 'installer/phone/*.sh', 'installer/sdcard/sdcard.py',
+# installer/phone/update-files and what it names are read by Android's updater (fork; docs/update-from-android.md).
+INSTALLER = ('installer/bb2droid', 'installer/lib/*.py', 'installer/phone/*.sh', 'installer/phone/radio-pins',
+             'installer/phone/update-files', 'installer/sdcard/sdcard.py',
              'bb10/boot-chooser/device-install.sh', 'bb10/boot-chooser/device-remove.sh',
              'bb10/autostart-hook/device-hook.sh')
 # The licence and notice texts of what the zip holds: the project's own code (Apache-2.0), the kernel in the boot
@@ -74,7 +82,11 @@ STORED = ('.xz', '.bar')
 FIRST = (1980, 1, 1, 0, 0, 0)
 # GitHub takes no release asset of 2 GiB or more.
 ASSET_LIMIT = 2 << 30
-REPOSITORY = 'https://github.com/meowingwhitey/bb2droid'
+REPOSITORY = 'https://github.com/giannoccarol/bb2droid'
+# Fork: a standard release that tools/release/assemble.py made with --test-keys says so in release-info.txt. It is
+# for publication (docs/security.md, item 1 of the minimum bar), and its zip says what it is in its names.
+TEST_KEYS_SIGNING = 'aosp-test-keys'
+TEST_KEYS_NAME = 'test-keys'
 # release-info.txt: key, the value a release for publication has, what another value means
 PUBLISHABLE = (
     ('usb_root_shell', '0', 'a root shell on the USB port'),
@@ -107,18 +119,33 @@ def key_values(text):
     return values
 
 
+def signed_with_test_keys(flavours, info):
+    """Is this a release that says it is signed with the public AOSP test keys (assemble.py --test-keys)."""
+    return 'dev' not in flavours and info.get('signing') == TEST_KEYS_SIGNING
+
+
 def not_for_publication(flavours, info):
     """Why a release must not be published (an empty list when nothing says so)."""
     reasons = ['the dev flavour'] if 'dev' in flavours else []
+    test_keys = signed_with_test_keys(flavours, info)
     for key, good, what in PUBLISHABLE:
-        if info.get(key) != good:
+        if key == 'platform_cert_is_aosp_test' and test_keys:
+            # The release names its keys; what must not happen is the name without the keys.
+            if info.get(key) != '1':
+                reasons.append('signing=%s in release-info.txt without the public AOSP test certificate'
+                               % TEST_KEYS_SIGNING)
+        elif info.get(key) != good:
             reasons.append(what)
     if 'a225p5_pm4.fw' in info.get('kernel_builtin_firmware', '').split():
         reasons.append('the GPU microcode a225p5_pm4.fw in the kernel')
     return reasons
 
 
-def readme(release, flavour, top, reasons):
+def readme(release, flavour, top, reasons, info=None, from_android=False):
+    """README.txt. from_android (fork): Android can install this zip itself, it has android-update.txt."""
+    info = info or {}
+    android_11 = 'android-11' in info.get('device_tree', '')
+    emmc = 'emmc_command_line' in info
     lines = []
     if reasons:
         lines += ['NOT FOR PUBLICATION. This zip was made with --allow-dev from a release for the maker\'s own phone:',
@@ -126,11 +153,37 @@ def readme(release, flavour, top, reasons):
     lines += [
         'bb2droid %s (%s flavour)' % (release, flavour),
         '',
-        'bb2droid runs Android 12L (LineageOS 19.1) on a BlackBerry Classic (SQC100-1) with BB10 10.3.3.3216 that',
-        'is rooted with AutoRoot. BB10 stays on the phone; Android runs from the microSD card, which is erased.',
+        'bb2droid runs %s on a BlackBerry Classic (SQC100-1) with BB10 10.3.3.3216 that'
+        % ('Android 11 (LineageOS 18.1)' if android_11 else 'Android 12L (LineageOS 19.1)'),
+        'is rooted with AutoRoot. BB10 stays on the phone; Android runs from the microSD card, which is erased%s'
+        % (',' if emmc else '.'),
+    ]
+    if emmc:
+        lines += ['or from the phone\'s internal storage, as files next to BB10\'s own (install --storage emmc, below).']
+    lines += [
         'Read the risks first: docs/install.md of the bb2droid repository,',
         '%s/blob/main/docs/install.md' % REPOSITORY,
         '',
+    ]
+    if flavour != 'dev':
+        lines += [
+            'The GPU driver is not in this zip. Its ten files (Qualcomm\'s Adreno 225 driver) come from a place that',
+            'states no licence for them, so the installer fetches them on this computer, from',
+            'https://github.com/AdrianDC/proprietary_vendor_sony at the commits the build uses, checks each',
+            'against its own SHA-256 values, and has the phone store them next to its own Wi-Fi files. That needs',
+            'a network connection the first time. With  --without-gpu-driver  nothing is fetched and Android',
+            'renders in software; docs/install.md, "The GPU driver".',
+            '',
+        ]
+    if info.get('signing') == TEST_KEYS_SIGNING:
+        lines += [
+            'This release is signed with the public AOSP test keys (release-info.txt: signing=%s).' % TEST_KEYS_SIGNING,
+            'Anyone can sign an app or an update that this system takes as its own, so the signature says nothing',
+            'about who built it; docs/security.md of the repository, "Build and signing". Moving later to a',
+            'release signed with other keys means erasing the Android user data.',
+            '',
+        ]
+    lines += [
         'Installing, on a Mac',
         '',
         '1. Check the download: in the folder that holds the zip and the .sha256 file published with it,',
@@ -161,6 +214,17 @@ def readme(release, flavour, top, reasons):
         '    installer/bb2droid go --dry-run',
         'or step by step, by hand (docs/install.md):',
         '    installer/bb2droid install --release release%s' % (' --flavour dev' if flavour == 'dev' else ''),
+    ] + ([
+        'On the internal storage instead of the card (docs/emmc-install.md of the repository; a double-click',
+        'on the launcher and the guided installation do not do this):',
+        '    installer/bb2droid go --storage emmc%s' % (' --flavour dev' if flavour == 'dev' else ''),
+        'or step by step:',
+        '    installer/bb2droid install --release release --storage emmc%s' % (' --flavour dev' if flavour == 'dev' else ''),
+    ] if emmc else []) + ([
+        'A phone that already runs release 0.3.7 or a later one from its internal storage does not need the',
+        'computer for this release. In Android: Settings, System, Advanced, System update, which downloads it',
+        'or takes this zip ("Choose a file"). Apps and files stay.',
+    ] if from_android else []) + [
         'Removing bb2droid from the phone again:',
         '    installer/bb2droid uninstall',
         'The installer needs Python 3.8 or later (standard library only) and ssh; it builds nothing. It writes',
@@ -239,6 +303,43 @@ def check_folder(folder, allow_dev):
     return description, flavours, info, reasons, hashes
 
 
+def update_list(folder, flavour, files, root):
+    """android-update.txt (fork; docs/update-from-android.md): the release as Android's updater reads it, one thing a
+    line, so that a program running as root needs no JSON. None when Android cannot install this release by itself: no
+    files for the internal storage, or images packed with xz (the updater unpacks what the zip itself packs).
+
+        BB2DROID-PACKAGE 1
+        release <release> <flavour>
+        device classic
+        cert <SHA-256 of the platform certificate>
+        image system|vendor <path in the zip, below the top folder> <bytes> <SHA-256>
+        file <name in the update's plan> <path> <bytes> <SHA-256>          (installer/phone/update-files)
+        end <number of lines above>
+    """
+    release = releaselib.Release(folder, flavour)
+    if not release.has_emmc() or 'emmc-update' not in release.assets:
+        return None
+    if any('packed' in release.assets[role] for role in ('system.img', 'vendor-emmc.img')):
+        return None
+
+    def of(words, relative):
+        path, sha256 = files[relative]
+        return '%s %s %d %s' % (words, relative, os.path.getsize(path), sha256)
+    lines = ['BB2DROID-PACKAGE 1', 'release %s %s' % (release.id, flavour), 'device classic', 'cert ' + release.cert]
+    for name, role in (('system', 'system.img'), ('vendor', 'vendor-emmc.img')):
+        lines.append(of('image ' + name, '%s/%s' % (packagelib.RELEASE, release.assets[role]['file'])))
+    with open(os.path.join(root, 'installer', 'phone', 'update-files'), encoding='ascii') as listing:
+        for line in listing:
+            if line.startswith('#'):
+                continue
+            name, place = line.split()
+            if place.startswith('release:'):
+                place = '%s/%s' % (packagelib.RELEASE, release.assets[place[len('release:'):]]['file'])
+            lines.append(of('file ' + name, place))
+    lines.append('end %d' % len(lines))
+    return ('\n'.join(lines) + '\n').encode('ascii')
+
+
 def contents(folder, hashes, root):
     """{path in the zip, below the top folder: (source path, sha256)}, without README.txt and SHA256SUMS."""
     files = dict(('%s/%s' % (packagelib.RELEASE, name), (os.path.join(folder, name), sha256))
@@ -305,10 +406,19 @@ def make(options, root=ROOT):
     release = description['release']
     flavour = info['flavour']
     top = 'bb2droid-%s-%s' % (release, flavour) if len(flavours) == 1 else 'bb2droid-%s' % release
+    if signed_with_test_keys(flavours, info):
+        # The folder the zip unpacks to and the zip itself say it, as the release folder does.
+        top += '-' + TEST_KEYS_NAME
+        if TEST_KEYS_NAME not in os.path.basename(out):
+            raise Refused('this release is signed with the public AOSP test keys: the name of the zip must contain %s '
+                          '(e.g. %s.zip), got %s' % (TEST_KEYS_NAME, top, os.path.basename(out)))
     files = contents(folder, hashes, root)
-    extra = {packagelib.README: readme(release, flavour, top, reasons)}
+    listing = update_list(folder, flavour, files, root) if len(flavours) == 1 else None
+    extra = {packagelib.README: readme(release, flavour, top, reasons, info, from_android=listing is not None)}
+    if listing is not None:
+        extra[packagelib.UPDATE_LIST] = listing
     sums = dict((relative, sha256) for relative, (_path, sha256) in files.items())
-    sums[packagelib.README] = hashlib.sha256(extra[packagelib.README]).hexdigest()
+    sums.update((relative, hashlib.sha256(data).hexdigest()) for relative, data in extra.items())
     extra[packagelib.SUMS] = packagelib.sums_text(sums).encode('ascii')
     part = out + '.part'
     say('Writing %s ...' % os.path.basename(out))

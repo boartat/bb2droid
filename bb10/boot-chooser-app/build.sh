@@ -20,6 +20,7 @@
 #   BB2DROID_BB10_SDK_INCLUDE             BB10 SDK headers for screen and bps                   local/bb10-sdk-include
 #   BB2DROID_FONT_DIR             DejaVuSans.ttf, DejaVuSans-Bold.ttf of DejaVu 2.33    local/dejavu
 #   BB2DROID_BB10_IMAGE   Docker image with arm-linux-gnueabi-ld.bfd            bb2droid-bb10-build
+#   BB2DROID_APP_CFLAGS           more compiler words, e.g. -DBB2DROID_NO_TRACKPAD for the Q10   (none)
 #   BB2DROID_APP_DATE              time stamp of the entries in the BAR                  2026-12-07 (fixed, so the build is reproducible)
 # Output (not committed): out/boot-chooser.bar, out/boot-chooser.bar.sha256, out/boot-chooser-app.info (dname, Package-Id).
 # Intermediates: out/work/.
@@ -49,10 +50,12 @@ for unit in main ui gfx chan font_data; do
     "$ndk/clang" -x c --target=armv7-none-linux-gnueabi -march=armv7-a -marm -mfloat-abi=softfp \
         -U__linux__ -U__linux -D__QNXNTO__ -D__ARM__ -D__LITTLEENDIAN__ -D_QNX_SOURCE -D_C99 \
         -std=gnu17 -O2 -Wall -Wextra -fPIE -nostdlibinc -I "$src" -isystem "$bbinc" -isystem "$qnx/usr/include" \
-        -c "$file" -o "$work/$unit.o"
+        ${BB2DROID_APP_CFLAGS:-} -c "$file" -o "$work/$unit.o"
 done
 "$root/bb10/common/build-start.sh" "$ndk" "$work"
-docker run --rm --network none --entrypoint /bin/sh -v "$work:/build" \
+# As the user running the build, so that the linked file belongs to them on a Linux host as well
+# (Docker on Linux would otherwise make it root's, and the chmod below would fail).
+docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint /bin/sh -v "$work:/build" \
     -v "$qnx/armle-v7/lib:/sdk:ro" "$image" -euc '
     cd /build
     arm-linux-gnueabi-ld.bfd -pie --no-undefined --hash-style=both --build-id=none \

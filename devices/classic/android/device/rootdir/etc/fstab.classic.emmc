@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The bb2droid Authors
+# BlackBerry Q10: Android fstab for an installation on the internal storage (Q20_STORAGE=emmc). The way it works is
+# giannoccarol's (github.com/giannoccarol/bb2droid, docs/emmc-install.md): system, vendor and userdata are files in
+# BB10's partition user0. The first step of the ramdisk (emmc-init/q20-emmc-init.c) makes them the device-mapper
+# devices dm-0 (system, read-only), dm-1 (vendor, read-only) and dm-2 (userdata) from the verified extent map, after
+# putting the extents of userdata into the kernel's write fence and sealing it. The options are those of fstab.classic;
+# no encryption flag (it has not been tried on this storage).
+/dev/block/dm-0    /system      ext4    ro,barrier=1                                                                    wait,first_stage_mount
+/dev/block/dm-1    /vendor      ext4    ro,barrier=1                                                                    wait,first_stage_mount
+/dev/block/dm-2    /data        ext4    noatime,nosuid,nodev,barrier=1,data=ordered,noauto_da_alloc,errors=remount-ro   latemount,wait,check,formattable
+/dev/block/zram0        none         swap    defaults                                                                        zramsize=536870912

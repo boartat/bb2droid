@@ -3,7 +3,8 @@
 
 # BlackBerry Q10 port ("Naples"): what was found
 
-A port of bb2droid to the BlackBerry Q10. It boots LineageOS 19.1 (Android 12L) from the microSD card.
+A port of bb2droid to the BlackBerry Q10. It boots LineageOS 19.1 (Android 12L) from the microSD card or, since
+2026-12-28, from files on the internal storage next to BB10 (see [Internal storage](#internal-storage)).
 Everything here was seen on **one phone**: SQN100-3, board R085 "Naples" Rev 16, BB10 10.3.3.3216, rooted with
 AutoRoot. Nothing was tried on a Classic with these changes.
 
@@ -31,6 +32,30 @@ Linux. No BlackBerry file, no disassembly and no value that belongs to one phone
 
 **Do not rely on this build for emergency calls.** The RIL of this branch passes emergency numbers to the modem
 instead of refusing them, and that has only been run against the simulated modem.
+
+## Internal storage
+
+The method is giannoccarol's, from the fork <https://github.com/giannoccarol/bb2droid> (commit `8d550b4`), described
+there in its document "emmc-install": Android's images are ordinary files in BB10's data partition
+(`/var/bb2droid/emmc`). A map lists the sectors of those files, the first program of Linux makes device-mapper
+devices from it, and the kernel lets writes through only to the sectors of `userdata.img` and `marker.img`. BB10,
+its boot areas, NVRAM and the RPMB partition are never written.
+
+What the Q10 needed on top:
+
+- Its data partition starts at the same sector but has another size (patch 0169). With `q20_emmc=on` no write at all
+  gets through.
+- **BB10's `dd` refuses to seek to 2 GiB or beyond in a file** (`Invalid argument`), but writes on past that point.
+  `installer/phone/emmc.sh` starts such a write at MiB 2047 and writes what is in between over itself. Without it
+  the installation of a system image larger than 2 GiB stops with `why=write`.
+- `fstab.classic.emmc` for the Android 12L tree, and `Q20_STORAGE=emmc` to build with it. `q20-boot.sh` finds the
+  firmware area and the success marker in the two files instead of on the card.
+- `bb10/boot-chooser-q10-emmc`: the fork's boot chooser with the Q10's screen wake. The fork's option to switch
+  without waiting for the stock watchdog pet is left out in this branch: it always waits, up to 8 minutes.
+
+First start on the phone (2026-12-28): 93 extents, all files compared with the storage before the switch, Android up
+after about 3 minutes with a blank user area. Reads 33 MB/s and writes 19 MB/s through the BAM (8.6 MB/s reading by
+PIO); 26702 transfers, 0 failed. A 200 MiB file read back the same. One phone, one start: not a long-term test.
 
 ## The same as on the Classic
 

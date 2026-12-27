@@ -43,6 +43,15 @@ Nothing about the run is kept on the computer except its log: started again afte
 the phone and goes on from what it finds (the installer's steps skip what is in place, a card that
 BB10 has read again needs no restart, an armed chooser needs no rehearsal).
 
+Fork: go takes the options of `install` and passes them on, the fork's among them. --storage sd
+(the default, as for install) or emmc: with emmc Android goes to the internal storage (install.py),
+nothing is written to the card, no phrase is asked (`yes`, under the lines that say what the emmc
+step writes, erases and keeps) and no restart is waited for. A phone whose installation is on the
+internal storage is refused without --storage emmc: go does not move an installation between the
+card and the internal storage. --without-app: the chooser's dialog at boot is turned on by install
+(the dialog step), and what go says names no app. The phone is reached the way the installer
+reaches it, the Development Mode way in (login_user, root_helper) included.
+
 Exit status: 0 Android is up (or the dry run ended), 3 stopped or refused, 4 a step failed.
 """
 import argparse
@@ -190,6 +199,8 @@ class Go:
         self.handed = False             # the chooser was asked for the handoff and BB10 stopped answering
         self.typed = Typed(ui)
         self.began = clock()
+        self.storage = getattr(options, 'storage', 'sd') or 'sd'        # fork: sd (the card) or emmc
+        self.without_app = bool(getattr(options, 'without_app', False))  # fork: no Boot Chooser app
 
     # ---- saying ----
     def say(self, *lines):
@@ -198,6 +209,14 @@ class Go:
 
     def heading(self, text):
         self.say('', '== ' + text, '')
+
+    def way_back(self):
+        """How to leave Android again. Fork: on the internal storage Android asks BB10 to turn the phone off."""
+        lines = ['Back to BB10: restart Android from its power menu, or hold the power key for about 15 seconds.']
+        if self.storage == 'emmc':
+            lines += ['Power off in Android turns the phone off by way of BB10, which takes about 4 minutes. With a',
+                      'cable plugged in BB10 stays on and turns the phone off when you unplug it.']
+        return lines
 
     def enter(self, stage):
         self.stage = stage
@@ -260,13 +279,16 @@ class Go:
         if not self.guide.key():
             return 3
         self.log = b2dlog.Log(os.path.join(self.config_dir, 'logs'), 'go')
-        self.log.record('run', command='go', version=VERSION, dry=int(options.dry_run), flavour=self.flavour)
+        self.log.record('run', command='go', version=VERSION, dry=int(options.dry_run), flavour=self.flavour,
+                        storage=self.storage)
         self.log.record('release', result='ok', release=self.release.id, flavour=self.flavour, assets=self.assets)
         self.enter('phone')
         self.heading('The phone')
         self.wait_phone('phone')
         self.enter('plan')
-        self.say('Looking at the phone and the card (read-only) ...')
+        self.say('Looking at the phone and %s (read-only) ...'
+                 % ('the internal storage' if self.storage == 'emmc' else 'the card'))
+        self.check_storage()
         self.look()
         self.enter('confirm')
         self.summary()
@@ -314,7 +336,8 @@ class Go:
             if problem.why != 'usb':
                 raise
             return 'no-usb'
-        self.phone = transport.Phone(argv, self.log, self.here, self.options.show_phone_output)
+        self.phone = transport.Phone(argv, self.log, self.here, self.options.show_phone_output,
+                                     transport.root_helper(self.config_dir))
         try:
             records = self.phone.script(STEP, 'phone-lock')
         except StepFailed as problem:
@@ -365,6 +388,23 @@ class Go:
     def chooser_state(self):
         return self.phone.must(STEP, 'chooser-state').first('chooser-state') or {}
 
+    def check_storage(self):
+        """Fork: refuse to put Android on the card of a phone whose installation is on the internal storage (the
+        chooser's setting storage=emmc, or a record of the image files in the manifest). install would write the card
+        and place the card's boot bundle while the chooser stays on the internal storage."""
+        if self.storage == 'emmc':
+            return
+        setting = (self.phone.must(STEP, 'storage-state').first('storage') or {}).get('storage', 'sd')
+        record = (self.phone.must(STEP, 'emmc-state').first('emmc-manifest') or {}).get('state', 'none')
+        if setting == 'emmc' or record != 'none':
+            raise Refusal('other-storage', 'bb2droid is installed on the internal storage of this phone. Run the same '
+                                           'command with --storage emmc. go does not move an installation to the '
+                                           'card: `bb2droid uninstall` first.')
+
+    def app_text(self, with_app, without_app):
+        """What to say about the Boot Chooser app, or in its place when --without-app left it out."""
+        return without_app if self.without_app else with_app
+
     # ---- the plan ----
     def copy_options(self, **changes):
         values = dict(vars(self.options))
@@ -393,6 +433,9 @@ class Go:
     def kind(self):
         if not self.acted:
             return 'nothing to install'
+        if self.mstate == 'installed' and self.storage == 'emmc' and set(self.acted) <= {'emmc-map', 'bundle'}:
+            # a dry run cannot read the map of the image files (the phone writes it), so these two always would act
+            return 'nothing to install, as far as a dry run can tell (the map of the image files is checked again)'
         if self.mstate == 'installed':
             return 'UPDATE'
         if self.mstate == 'installing':
@@ -417,7 +460,16 @@ class Go:
         if acted:
             self.say('           steps of the installer that will act: %s' % ', '.join(acted))
         self.say('')
-        if 'card' in acted and dry.card_phrase:
+        if self.storage == 'emmc':
+            if 'emmc' in acted and dry.emmc_lines:
+                self.say(*dry.emmc_lines)
+                self.say('The image files are written through the phone and each run is read back; then every sector',
+                         'of system, vendor, firmware and marker is read back once more to prove the map. Keep the',
+                         'phone connected.')
+            else:
+                self.say('The internal storage: Android\'s image files are in place. Android\'s user data is kept.',
+                         'The microSD card is not touched.')
+        elif 'card' in acted and dry.card_phrase:
             self.say(*dry.card_lines)
             self.say('Writing the card goes through the phone, at about 1 MiB a second: an update took 13 to 19',
                      'minutes on the one phone it was measured on. Keep the phone connected.')
@@ -431,16 +483,26 @@ class Go:
                      'Anything else typed there ends the run with the card untouched.')
         else:
             self.say('The microSD card: nothing is written to its partitions. Everything on it is kept.')
+        area = ('the file firmware.img' if self.storage == 'emmc'
+                else 'the card\'s firmware area (outside every partition)')
+        if 'gpu-drv' in acted:
+            self.say('The Adreno GPU driver (%d files), which no release carries, is fetched to this computer from the'
+                     % len(profile.GPU_DRIVER),
+                     'source the build uses (github.com/AdrianDC/proprietary_vendor_sony) and checked against the',
+                     'installer\'s SHA-256 values before the phone is changed; it goes into %s.' % area)
         if 'wifi-bt' in acted:
-            self.say('BB10\'s own Wi-Fi, Bluetooth and GPU files are copied on the phone into the card\'s firmware',
-                     'area (outside every partition), and with them the boot chooser\'s marker key, which Android',
-                     'takes from there. They do not pass through this computer.')
-        if set(acted) - {'card', 'wifi-bt'}:
-            self.say('On the phone: the boot chooser, its tools, the boot bundle and the Boot Chooser app, under',
-                     '/var/addons/bb2droid and as a BB10 app; `bb2droid uninstall` removes them.')
+            self.say('BB10\'s own Wi-Fi, Bluetooth and GPU files are copied on the phone into %s, and with them' % area,
+                     'the boot chooser\'s marker key. They do not pass through this computer.')
+        if set(acted) - {'card', 'wifi-bt', 'gpu-drv', 'emmc', 'emmc-map'}:
+            self.say(*self.app_text(
+                ('On the phone: the boot chooser, its tools, the boot bundle and the Boot Chooser app, under',
+                 '/var/addons/bb2droid and as a BB10 app; `bb2droid uninstall` removes them.'),
+                ('On the phone: the boot chooser, its tools and the boot bundle, under /var/addons/bb2droid;',
+                 '`bb2droid uninstall` removes them. The Boot Chooser app is left out (--without-app): the',
+                 'chooser\'s dialog at every start of BB10 is turned on instead.')))
         self.say('Never touched: BB10 itself, the phone\'s boot areas, its OS partitions and the modem calibration',
                  'data.')
-        for note in dry.radio_notes(False) + dry.notes:
+        for note in dry.radio_notes(False) + dry.gpu_notes(False) + dry.notes:
             self.say('- ' + note)
         self.say('')
         access = install.access_lines(self.flavour, self.release.boot)
@@ -449,12 +511,14 @@ class Go:
             self.say('')
         self.say('Then, without another question:')
         number = 1
-        if 'card' in acted or 'wifi-bt' in acted:
+        if self.storage != 'emmc' and ('card' in acted or 'wifi-bt' in acted):
             self.say('%d. You restart the phone and unlock it (BB10 has to read the card again; if BB10 offers'
                      % number,
                      '   to format the card, decline). This waits for the phone and goes on by itself.')
             number += 1
-        if self.before.get('armed') != '1' or 'tools' in acted or self.mstate != 'installed':
+        # new tools, or (fork) new image files on the internal storage and with them a new map in the boot bundle,
+        # put the chooser back to rehearsal mode
+        if self.before.get('armed') != '1' or 'tools' in acted or 'emmc' in acted or self.mstate != 'installed':
             self.say('%d. A rehearsal: the boot chooser runs every step of a start except the handoff and undoes them.'
                      % number,
                      '   It waits for the stock software to service the TrustZone watchdog, up to about 8 minutes.',
@@ -464,11 +528,15 @@ class Go:
                  % number,
                  '   the phone is handed to Linux. Up to about 8 minutes until the handoff, then up to about 7 until',
                  '   Android shows %s.' % ('on USB' if self.release.usb_root_shell() else 'on the phone\'s screen'),
-                 '   Back to BB10: restart Android from its power menu, or hold the power key for about 15 seconds.')
+                 *['   ' + line for line in self.way_back()])
 
     def confirm(self):
         wanted = self.phrases()
         self.say('')
+        if not wanted and self.storage == 'emmc' and 'emmc' in self.acted and self.dry.emmc_erases:
+            self.say('To continue, type yes and press Return; anything else stops here.')
+            answer = self.guide.ask()
+            return answer is not None and answer.strip().lower() == 'yes'
         if not wanted:
             self.say('Nothing is erased. To continue, type yes and press Return; anything else stops here.')
             answer = self.guide.ask()
@@ -515,7 +583,8 @@ class Go:
         return (self.phone.must(cardlib.CARD_SCRIPT, 'info').first('card') or {}).get('mounted') == '1'
 
     def restart(self):
-        if 'restart' in self.options.skip_check or self.card_mounted():
+        # the internal storage: the card is not written, so BB10 has nothing to read again (fork)
+        if self.storage == 'emmc' or 'restart' in self.options.skip_check or self.card_mounted():
             self.log.record('step', name='restart', result='skip')
             return
         boot = self.chooser_state().get('boot')
@@ -525,6 +594,8 @@ class Go:
                  '1. Restart the phone: hold the power key and choose Restart.',
                  '2. If BB10 offers to format the card, DECLINE.',
                  '3. When BB10 is back, unlock the phone. Without an autostart hook, also open BlackBerry World once.',
+                 *self.app_text((), ('4. The boot chooser then shows its dialog (the Boot Chooser app is left out):',
+                                     '   choose BB10 there, or let its countdown end on BB10.')),
                  'This waits for the phone and goes on by itself.')
 
         def ready():
@@ -605,8 +676,9 @@ class Go:
                                           'armed.')
         if end.get('last') != 'rehearsal-ok' or end.get('seq') == state.get('seq'):
             raise StepFailed('rehearsal', 'The rehearsal did not pass, so the boot chooser was NOT armed and Android '
-                                          'was not started. The Boot Chooser app on the phone shows the step that '
-                                          'failed and what to do.')
+                                          'was not started. %s' % self.app_text(
+                                              'The Boot Chooser app on the phone shows the step that failed and what '
+                                              'to do.', 'The boot chooser\'s log says which step failed.'))
         self.log.record('step', name='rehearsal', result='done', seconds=int(clock() - began))
         self.say('The rehearsal passed (%s).' % minutes(clock() - began))
         self.enter('arm')
@@ -620,7 +692,9 @@ class Go:
             raise StepFailed('armed', 'The boot chooser is not armed.')
         self.heading('Starting Android')
         self.say('BB10 stops at the handoff: up to about 8 minutes from now. Keep the phone connected, unlocked and',
-                 'with its screen on. In the Boot Chooser app on the phone, Cancel stops the start.')
+                 'with its screen on. %s' % self.app_text(
+                     'In the Boot Chooser app on the phone, Cancel stops the start.',
+                     'As root on the phone, boot-chooser.sh cancel stops the start.'))
         self.ports = serial_ports()
         self.started = clock()
         self.phone.must(STEP, 'chooser-go')
@@ -628,8 +702,9 @@ class Go:
         end = self.follow('handoff', 'waiting for the handoff', state)
         if end is not None:
             raise StepFailed('start', 'The boot chooser ended the start before the handoff, and BB10 is still '
-                                      'running. The Boot Chooser app on the phone shows the step that stopped it and '
-                                      'what to do.')
+                                      'running. %s' % self.app_text(
+                                          'The Boot Chooser app on the phone shows the step that stopped it and what '
+                                          'to do.', 'The boot chooser\'s log says which step stopped it.'))
         self.handed = True
         self.gone = clock()
         self.log.record('step', name='handoff', result='done', seconds=int(self.gone - self.started))
@@ -668,8 +743,7 @@ class Go:
                          'Port: %s' % new[0],
                          'The first screens can take a few minutes more; a first start formats the user data and ends',
                          'in the setup wizard.',
-                         'Back to BB10: restart Android from its power menu, or hold the power key for about 15 '
-                         'seconds.')
+                         *self.way_back())
                 return 0
             present = self.bb10_back()
             if present is False:
@@ -680,7 +754,9 @@ class Go:
                     self.handed = False
                     raise StepFailed('no-android', 'BB10\'s USB network is back: the phone reset and started BB10 '
                                                    'again, so the handoff or the start of Android failed. Unlock the '
-                                                   'phone; the Boot Chooser app says what it recorded.')
+                                                   'phone; %s' % self.app_text(
+                                                       'the Boot Chooser app says what it recorded.',
+                                                       'the boot chooser\'s log says what it recorded.'))
             if look < looks:
                 pause('android', POLL['android'])
         if serial:
@@ -693,5 +769,5 @@ class Go:
                  % minutes(clock() - self.gone),
                  'nothing shows here: look at the phone\'s screen. A first start formats the user data and ends in the',
                  'setup wizard.',
-                 'Back to BB10: restart Android from its power menu, or hold the power key for about 15 seconds.')
+                 *self.way_back())
         return 0

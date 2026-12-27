@@ -60,11 +60,22 @@
 # 16 KiB of the partition (system/vold/cryptfs.cpp CRYPT_FOOTER_OFFSET 0x4000); it starts with the
 # magic 0xD0B5B1C4 and the major version 1, both little-endian. Sizes are counted in 512-byte
 # sectors: the shell on the phone (mksh) computes in 32 bits, and a byte count does not fit.
+# On the internal storage (fstab.classic.emmc) /data is dm-2, and the firmware area is the file firmware.img, dm-3 from
+# its first byte on; on the card it is MiB 1 to 3 of the card. Q20_AREA_AT counts blocks of 4096 bytes.
 Q20_DATA_DEV=/dev/block/mmcblk0p4
+Q20_DATA_SIZE=/sys/class/block/mmcblk0p4/size
+Q20_AREA_DEV=/dev/block/mmcblk0
+Q20_AREA_AT=256
+if grep -q "^/dev/block/dm-2  */data " /vendor/etc/fstab.classic 2>/dev/null; then
+	Q20_DATA_DEV=/dev/block/dm-2
+	Q20_DATA_SIZE=/sys/class/block/dm-2/size
+	Q20_AREA_DEV=/dev/block/dm-3
+	Q20_AREA_AT=0
+fi
 # Size of p4 in sectors. Nothing (status 1) when it cannot be read or is 2 140 000 000 sectors
 # (about 1020 GiB) or more: the callers then leave the footer out of their decisions.
 data_sectors() {
-	q20_s=$(cat /sys/class/block/mmcblk0p4/size 2>/dev/null)
+	q20_s=$(cat "$Q20_DATA_SIZE" 2>/dev/null)
 	case "$q20_s" in
 	'' | 0* | *[!0-9]*) return 1 ;;
 	? | ?? | ??? | ???? | ????? | ?????? | ??????? | ???????? | ?????????) ;;
@@ -769,7 +780,7 @@ firmware-import)
 	# nvram_path at its per-phone copy of the checked file.
 	# Runs once per boot and retries nothing. Result per slot: vendor.q20.firmware.<slot> = ok, absent or differs,
 	# and one kernel log line.
-	disk=/dev/block/mmcblk0
+	disk=$Q20_AREA_DEV
 	pins=/vendor/etc/q20-firmware.txt
 	dst=/mnt/vendor/q20-firmware
 	par=/sys/module/bcmdhd/parameters
@@ -783,7 +794,7 @@ firmware-import)
 	# The copy of the area is for root alone while it exists: its last slot is the boot chooser's marker key
 	# (marker-key-import), which this step does not take.
 	# (The first line is compared by grep, not in a command substitution: a blank area is zero bytes.)
-	if ! (umask 077; dd if="$disk" of="$area" bs=1048576 skip=1 count=3 2>/dev/null) ||
+	if ! (umask 077; dd if="$disk" of="$area" bs=4096 skip="$Q20_AREA_AT" count=768 2>/dev/null) ||
 	   ! head -c 4096 "$area" 2>/dev/null | head -n 1 | grep -q -a -x -F "bb2droid-firmware-area 1"; then
 		say "no firmware area on the card"
 		rm -f "$area"
@@ -871,12 +882,12 @@ marker-key-import)
 	#             existed, or the phone had no key. "bb2droid install" again adds it
 	#   bad-slot  the slot's line or bytes are not as described above
 	#   failed    the key's folder is missing or the file could not be written
-	disk=/dev/block/mmcblk0
+	disk=$Q20_AREA_DEV
 	new=$Q20_MARKER_KEY.new
 	say() { echo "q20-marker-key: $*" > /dev/kmsg; }
 	state() { setprop vendor.q20.marker_key "$1"; }
 	# the first 4096 bytes of the area (it starts at MiB 1 of the card)
-	header() { dd if="$disk" bs=4096 skip=256 count=1 2>/dev/null; }
+	header() { dd if="$disk" bs=4096 skip="$Q20_AREA_AT" count=1 2>/dev/null; }
 	# Status 0 when the file is the key's 64 lowercase hex digits and a line end, with that SHA-256.
 	slot_ok() {
 		[ -f "$1" ] && [ ! -L "$1" ] || return 1
@@ -925,7 +936,7 @@ marker-key-import)
 		say "the marker key in /data is the one of the card's firmware area"
 		exit 0
 	fi
-	if ! { dd if="$disk" bs=4096 skip=$((256 + $2 / 4096)) count=1 2>/dev/null | head -c 65 > "$new"; } 2>/dev/null ||
+	if ! { dd if="$disk" bs=4096 skip=$((Q20_AREA_AT + $2 / 4096)) count=1 2>/dev/null | head -c 65 > "$new"; } 2>/dev/null ||
 	   ! slot_ok "$new" "$4"; then
 		rm -f "$new"
 		state bad-slot
@@ -955,6 +966,33 @@ boot-ok-check)
 	if ! marker_key_ok; then
 		setprop vendor.q20.boot_ok no-key
 		say "no usable marker key in /data: no success marker is written (the boot chooser counts this start as unconfirmed)"
+		exit 0
+	fi
+	if [ "$Q20_DATA_DEV" = /dev/block/dm-2 ]; then
+		# Internal storage: no card partition; the answer goes into the file marker.img, which q20-emmc-init maps as
+		# the device named marker (sector 0 the installer's header, sector 1 "b2dok v1 n=<nonce> t=<token>", the nonce
+		# made here; the format is giannoccarol's, bb10/boot-chooser there).
+		mark=
+		for d in /sys/block/dm-*; do
+			[ "$(cat "$d/dm/name" 2>/dev/null)" = marker ] && mark=/dev/block/${d##*/}
+		done
+		if [ -z "$mark" ] || ! dd if="$mark" bs=512 count=1 2>/dev/null | head -n 1 | grep -q -a -x -F "bb2droid-marker 1"; then
+			setprop vendor.q20.boot_ok no-marker-file
+			say "no marker device: no success marker is written"
+			exit 0
+		fi
+		nonce=$(od -An -v -N32 -tx1 /dev/urandom | tr -d ' \n')
+		token=$({ head -c 64 "$Q20_MARKER_KEY"; echo ":ok:$nonce"; } 2>/dev/null | tr -d '\n' | sha256sum | cut -c1-64)
+		if ! is_hex64 "$nonce" || ! is_hex64 "$token"; then setprop vendor.q20.boot_ok failed; exit 0; fi
+		answer="b2dok v1 n=$nonce t=$token"
+		echo "$answer" | dd of="$mark" bs=512 seek=1 count=1 conv=sync,notrunc,fsync 2>/dev/null
+		if [ "$(dd if="$mark" bs=512 skip=1 count=1 2>/dev/null | tr -d '\000' | head -n 1)" = "$answer" ]; then
+			setprop vendor.q20.boot_ok written
+			say "wrote the success marker into marker.img"
+		else
+			setprop vendor.q20.boot_ok failed
+			say "could not write the success marker"
+		fi
 		exit 0
 	fi
 	if ! grep -q "^/dev/block/mmcblk0p3 /vendor " /proc/mounts; then

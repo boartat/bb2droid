@@ -49,10 +49,11 @@ if [ -f "$S/app" ]; then
 		print -r - "msg::terminateApp
 dat::$dn
 id::bb2droid" >> /pps/system/navigator/control 2>/dev/null
-		# same way as the installation: the whole job in one write, then mode 666
+		# same way as the installation: the whole job in one write, mode 666 from the moment it exists (umask 000;
+		# device-install.sh, job_run, says why)
 		rm -f "$J"
-		print -r - "action::uninstall
-package_id::$pkg" > "$J"; chmod 666 "$J"
+		( umask 000; print -r - "action::uninstall
+package_id::$pkg" > "$J" ); chmod 666 "$J"
 		n=0; res=
 		while [ $n -lt 60 ] && [ -z "$res" ]; do
 			/usr/bin/sleep 1
@@ -81,7 +82,7 @@ if [ "${1:-}" = all ]; then
 	[ -d "$A" ] && { say "remove FAIL could not delete $A"; exit 1; }
 	say "remove deleted all of $A"
 else
-	rm -rf "$A/data" "$A/init" "$A/stage"
+	rm -rf "$A/data" "$A/init" "$A/stage" "$A/update"
 	[ -d "$A/data" ] || [ -d "$A/init" ] && { say "remove FAIL could not delete $A/data or init"; exit 1; }
 	rm -f "$S/cancel" "$S/run.pid" "$S/serve.pid" "$S/tzwdt.txt" "$S/app"
 	say "remove kept $S (config, boot.log, bundle, marker.key, the disable file). After a reinstall it is still off: sh .../boot-chooser.sh enable"

@@ -402,6 +402,7 @@ SWITCH_OPTIONS = {
     'q20_wlan_irq': (('Q20_WIFI',), ()),
     'q20_sd': (('Q20_SD',), ('off',)),
     'q20_emmc': (('Q20_EMMC',), ('off',)),
+    'q20_emmc_dma': (('Q20_EMMC',), ('off',)),
     'q20_sd_dma': (('Q20_SD',), ('off',)),
     'q20_sd_hz': (('Q20_SD',), ()),
     'q20_fb': (('Q20_FB',), ('off',)),
@@ -580,6 +581,8 @@ def check(blob, opt):
             errs.append('q20_sd must be one of on, off, debug, rw, rw-debug: %s' % w)
         if w.startswith('q20_emmc=') and w.split('=', 1)[1] not in ('on', 'off', 'rw'):
             errs.append('q20_emmc must be one of on, off, rw: %s' % w)
+        if w.startswith('q20_emmc_dma=') and w.split('=', 1)[1] not in ('on', 'off'):
+            errs.append('q20_emmc_dma must be on or off: %s' % w)
         # board-q20-display.c: off, manual, snap, takeover, reinit, or step names joined with +.
         # The step logo draws the handoff picture. takeover and reinit draw it; takeover,bars and
         # reinit,bars draw the colour bars instead.

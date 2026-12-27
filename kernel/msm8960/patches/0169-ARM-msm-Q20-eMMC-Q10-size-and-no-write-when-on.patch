@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Mon, 28 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20: eMMC: the Q10's size, no write with q20_emmc=on
+
+CONFIG_Q20_EMMC_Q10 gives the fence the end of user0 on a Q10.  With
+q20_emmc=on the fence refuses every write, a sealed allow table or not.
+---
+--- a/arch/arm/mach-msm/Kconfig
++++ b/arch/arm/mach-msm/Kconfig
+@@ -1194,6 +1194,13 @@
+ 	  off: nothing is read or registered.
+ 	  See arch/arm/mach-msm/board-q20-emmc.c.
+ 
++config Q20_EMMC_Q10
++	bool "Q20: eMMC: the BlackBerry Q10's chip"
++	depends on Q20_EMMC
++	help
++	  The partitions start where the Classic's do; user0 ends earlier
++	  (measured on a Q10 SQN100-3).
++
+ config Q20_SD
+ 	bool "Q20: microSD on SDCC3, on the rails BB10 left on"
+ 	depends on INITRAMFS_SOURCE="" || INITRAMFS_SOURCE="/src/q20-initramfs-test/initramfs.list"
+--- a/arch/arm/mach-msm/board-q20-emmc.c
++++ b/arch/arm/mach-msm/board-q20-emmc.c
+@@ -100,7 +100,11 @@
+ 
+ /* ---- user0, measured on the phone (docs/research/emmc.md) --------------- */
+ #define Q20_USER0_FIRST		2883584u	/* sectors from the start of the user area */
++#ifdef CONFIG_Q20_EMMC_Q10
++#define Q20_USER0_SECTORS	27652096u	/* the Q10's chip is a little smaller */
++#else
+ #define Q20_USER0_SECTORS	27893760u
++#endif
+ #define Q20_USER0_END		(Q20_USER0_FIRST + Q20_USER0_SECTORS)
+ #define Q20_EMMC_MAX_EXTENTS	64
+ 
+@@ -157,6 +161,9 @@
+ {
+ 	int i;
+ 
++	/* q20_emmc=on: no write at all, whatever the table says */
++	if (q20_emmc_mode != Q20_EMMC_RW)
++		return false;
+ 	if (!q20_emmc_sealed || !q20_emmc_in_user0(first, count))
+ 		return false;
+ 	for (i = 0; i < q20_emmc_allow_n; i++) {

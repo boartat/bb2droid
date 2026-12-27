@@ -31,7 +31,7 @@ build uses as well ([`android/README.md`](../../android/README.md), "Flavours").
 | Boot configuration (default) | `devices/classic/boot/development.json`: root shell on the USB port | `devices/classic/boot/default.json` |
 | Ramdisk | debug ramdisk (`android/ramdisk/mk-q20-ramdisk.py --debug`); `--ramdisk-mode plain` gives the plain one | plain: the build's, repacked |
 | Build record (`--build-record`) | checked when given | required |
-| Refused | nothing beyond the common checks | a command line with the USB root shell, logcat or touch positions in the kernel log, or no watchdog deadline (`forbidden_command_line`); a debug ramdisk; images that are not raw ext4 (their bytes are searched for the flavour property and the platform signer); images that do not say they are `standard` or say `ro.build.tags=test-keys`; images signed with a public AOSP test certificate; a build record that names the AOSP test keys, an app signed with a key of the AOSP test folder, or another device tree than this repository's; BlackBerry Wi-Fi or Bluetooth files or the GPU microcode `a225p5_pm4.fw` in the images (`Q20_FIRMWARE_IN_IMAGE` other than `false`, or one of the five paths in the record's file lists: the installer copies them from the phone to the card instead); a kernel that fails `kernel_config` (`/dev/mem`, built-in ramdisk, input event log, tmpfs user attributes, unrestricted `dmesg`, the audio codec probe, GPU microcode other than exactly `a225_pm4.fw a225_pfp.fw`: `a225p5_pm4.fw` has no licence that lets anyone pass it on, and the phone takes its own copy from the card) or was built with a configuration fragment |
+| Refused | nothing beyond the common checks | a command line with the USB root shell, or logcat or touch positions in the kernel log (`forbidden_command_line`); a command line without `q20_wdt=takeover`, `q20_wdt_max=0`, `q20_tz=pet` and `q20_tft=pet`, each exactly once and with no other word of that name (`required_command_line`: the kernel pets its three watchdogs itself and for ever; `q20_wdt_max` is a maximum uptime, so a number or no word resets a healthy phone); a debug ramdisk; images that are not raw ext4 (their bytes are searched for the flavour property and the platform signer); images that do not say they are `standard` or say `ro.build.tags=test-keys`; images signed with a public AOSP test certificate; a build record that names the AOSP test keys, an app signed with a key of the AOSP test folder (these four the other way round with `--test-keys`, below), or another device tree than this repository's; a file of the Adreno user-space driver in a vendor image (the build record must say `Q20_GPU_DRIVER_IN_IMAGE=false` and carry the SHA-256 of every file of `vendor.img`, none of which may be a value of the device tree's `gpu-driver/q20-gpu-driver.txt`: the installer fetches the driver instead); BlackBerry Wi-Fi or Bluetooth files or the GPU microcode `a225p5_pm4.fw` in the images (`Q20_FIRMWARE_IN_IMAGE` other than `false`, or one of the five paths in the record's file lists: the installer copies them from the phone to the card instead); a kernel that fails `kernel_config` (`/dev/mem`, built-in ramdisk, input event log, tmpfs user attributes, unrestricted `dmesg`, the audio codec probe, GPU microcode other than exactly `a225_pm4.fw a225_pfp.fw`: `a225p5_pm4.fw` has no licence that lets anyone pass it on, and the phone takes its own copy from the card) or was built with a configuration fragment |
 
 A `dev` release for a phone in daily use: `--ramdisk-mode plain --boot-config devices/classic/boot/hardened.json`
 with a kernel built with the fragment `kernel/msm8960/hardened.config`. It keeps the `dev` images and every
@@ -54,11 +54,7 @@ preserved-memory addresses of `settings.example`; the images' flavour property, 
 a build record given names the images with the hashes they have, the platform certificate they carry and the
 flavour's fixed switches; images with the Bluetooth HAL (`ro.vendor.q20.bluetooth=1`, or the HAL service in the
 record's file lists) come with `q20_bt=on` on the command line, since without it the kernel registers no
-Bluetooth UART and the stack would restart at every switch-on; images with the CAF audio HAL
-(`audio.primary.msm8960.so` in the vendor image's bytes or the record's file lists) come with `q20_audio=play` and a
-`q20_audio_amp=` pin, since without the first the kernel registers no sound card and the audio policy has no primary
-output, and without the second the speaker amplifier never switches on. A `standard` build record must say
-`Q20_AUDIO_HAL=stub` when it names the switch (a fixed switch: the release kernel has no sound card).
+Bluetooth UART and the stack would restart at every switch-on.
 
 One build. `assemble.py` reads `ro.system.build.fingerprint` from the bytes of `system.img` and
 `ro.vendor.build.fingerprint` from those of `vendor.img` and refuses the release when they differ. Android compares
@@ -73,13 +69,82 @@ that is not raw ext4, as a `dev` release may have) gives a NOTE and no refusal. 
 
 Recorded in `release-info.txt` without refusing: files that must not be published (BlackBerry Wi-Fi and Bluetooth
 firmware and the GPU microcode `a225p5_pm4.fw` in a `dev` build made with `Q20_FIRMWARE_IN_IMAGE=true`, Google apps), apps signed with a key kept in their
-own source folder instead of the key folder, the build type and tags, whether the images have the Bluetooth HAL or
-the CAF audio HAL and the audio words of the command line, whether
+own source folder instead of the key folder, the build type and tags, whether the images have the Bluetooth HAL, whether
 they hold the hardware test app (every image of either flavour should; a release carries no separate copy of it).
+
+`--test-keys` assembles a `standard` release that is signed with the public AOSP test keys and says so
+([`docs/security.md`](../../docs/security.md), item 1 of the minimum bar: the maintainer's decision for the
+project's public releases, and what such a signature is worth). Without the flag those keys stay refused. With it
+the release must be what it says: the platform certificate is the AOSP test one, the images say
+`ro.build.tags=test-keys`, the build record says they were signed with the build's default keys (built with
+`BB2DROID_TEST_KEYS=1`, [`android/README.md`](../../android/README.md)), the version ends in `-testkeys` (letters or
+digits may follow, e.g. `0.1.0-testkeys2`) and the name of the output folder contains `test-keys`.
+`release-info.txt` says `signing=aosp-test-keys` (`signing=own-keys` for every other `standard` release) and the
+run prints a NOTE. Every other check of `standard` stays; the flag is refused for `dev`.
+
+```sh
+python3 tools/release/assemble.py --flavour standard --test-keys --version 0.1.0-testkeys \
+    --out <folder>/bb2droid-classic-0.1.0-testkeys-standard-test-keys ...
+```
 
 A release made with `development.json`, with a debug ramdisk, with images that hold BlackBerry firmware, the GPU
 microcode `a225p5_pm4.fw` or Google apps, or with a kernel that holds `a225p5_pm4.fw` (only a kernel built with a
 configuration fragment can) is for your own phone. Do not publish it; the run prints a NOTE.
+
+## Android 11 and the internal storage (fork)
+
+`--device-tree android-11` assembles a release of the fork's LineageOS 18.1 build
+([`android/lineage-18.1/README.md`](https://github.com/giannoccarol/bb2droid/blob/8d550b4ffb7a84769ff0f4990ee6911bb24b79dd/android/lineage-18.1/README.md)): the ramdisks' fstab and the device tree
+state in the build records are then checked against `devices/classic/android-11/device` instead of the 12L tree
+`devices/classic/android/device` (`--device-tree android`, the default). Nothing else changes; without the option a
+release is what it was, and `release-info.txt` gets a `device_tree=` line only for the Android 11 tree.
+
+`--emmc-ramdisk` and `--emmc-vendor` (both or neither) add the files of the installation on the internal storage
+([docs/emmc-install.md](https://github.com/giannoccarol/bb2droid/blob/8d550b4ffb7a84769ff0f4990ee6911bb24b79dd/docs/emmc-install.md)), the optional roles of
+[`installer/lib/release.py`](../../installer/lib/release.py), all of which `installer/bb2droid install --storage emmc`
+(and `go --storage emmc`) needs, except `emmc-update`:
+
+| Role | Made from |
+|---|---|
+| `emmc-map` | `bb10/emmc-map/out/emmc-map` (`--input emmc-map=PATH`), checked against its `.sha256` and as an ARM program like the other BB10 programs |
+| `emmc-update` | `bb10/emmc-update/out/emmc-update`, the same way. For [updates from within Android](https://github.com/giannoccarol/bb2droid/blob/8d550b4ffb7a84769ff0f4990ee6911bb24b79dd/docs/update-from-android.md); a release without it can only be installed from a computer |
+| `boot-emmc.bundle` | `bb10/loader/make-boot-bundle.sh` with the kernel, the preserved-memory and parked core addresses and the run id of `boot.bundle`, the eMMC boot configuration (`devices/classic/boot/development-emmc.json` for `dev`, `default-emmc.json` for `standard`, or `--emmc-boot-config`) and the eMMC ramdisk: `--emmc-ramdisk` passed through `android/ramdisk/mk-q20-ramdisk.py --emmc-init android/emmc-init/out/q20-emmc-init --emmc-map-slot`, with `--debug` for `dev` as the other ramdisk (`--input emmc-init=PATH` names another first step; it must equal its `.sha256`) |
+| `vendor-emmc.img` | `--emmc-vendor`; xz-compressed with `--xz` like the other images |
+
+`system.img` serves both storages. The eMMC images come from a second build of the same tree with
+`Q20_STORAGE=emmc`, which needs to make only `vendorimage ramdisk`; its `bb2droid-build.json` is `--emmc-build-record`,
+required for `standard` and checked for `dev` when given.
+
+```sh
+tools/release/assemble.py --flavour dev --version 0.1.0-dev1 --out <new folder> --device-tree android-11 \
+    --kernel kernel/msm8960/out/q20_android_defconfig \
+    --ramdisk <sd>/ramdisk.img --system <sd>/system.img --vendor <sd>/vendor.img --build-record <sd>/bb2droid-build.json \
+    --emmc-ramdisk <emmc>/ramdisk.img --emmc-vendor <emmc>/vendor.img --emmc-build-record <emmc>/bb2droid-build.json
+```
+
+Refused besides the checks above, for both flavours:
+
+- a device tree without `rootdir/etc/fstab.classic.emmc` (the 12L tree has none, so an eMMC release needs
+  `--device-tree android-11`); an eMMC ramdisk whose `/fstab.classic` is not that file;
+- an eMMC bundle that, read back like `boot.bundle` and under the same flavour rules (command line, debug ramdisk,
+  `q20_bt=on` with the Bluetooth HAL), does not carry the eMMC ramdisk made here: a gzip archive with the given
+  first step as `/init`, the build's init as `/init.android` and the eMMC fstab, followed by an uncompressed archive
+  that holds only the empty map slot `/emmc.map`; a bundle in which `installer/lib/emmc.py` `fill_slot()` finds no
+  single empty map slot inside the ramdisk segment; a command line whose last `q20_emmc=` word is not `rw` or whose
+  last `q20_sd=` word, if it has one, is not `off`;
+- a `system.img` or `vendor-emmc.img` that is not raw ext4 or not a whole number of MiB (the installer writes them as
+  files on the internal storage, and the first step of the ramdisk checks the ext4 superblock); a `vendor-emmc.img`
+  without the bytes of `fstab.classic.emmc` (the build copies it to `/vendor/etc/fstab.classic`), or a `vendor.img`
+  with them; a `vendor-emmc.img` whose flavour property names another flavour;
+- an eMMC build record that fails the checks of a build record, with `vendor-emmc.img` as its `vendor.img` and the
+  eMMC ramdisk as its `ramdisk.img`; that names a `system.img` other than the release's; that does not say
+  `Q20_STORAGE=emmc`;
+- a folder in which `installer/lib/release.py` does not find all three files (`has_emmc()`).
+
+`release-info.txt` gets `emmc_*` lines (boot configuration, command line, first step, ramdisk, `vendor-emmc.img`,
+Bluetooth switch, eMMC build record); a release without the eMMC options has none. Intermediates of the eMMC bundle
+are in the `emmc/` folder of the work folder. Host-tested with made-up inputs; no release made this way has been
+installed on a phone yet.
 
 ## Output
 
@@ -87,6 +152,13 @@ The same inputs give the same bytes. Nothing comes from the clock; `SOURCE_DATE_
 becomes the modification time of the files. Next to the assets the folder holds `release-info.txt` (hashes of what
 went in, the kernel's build record, the command line; no path of the computer) and, when the kernel has GPU
 microcode built in, `LICENSE.qcom` and `NOTICE.qcom`. Intermediates are in `tools/release/out/work/`.
+
+A release with the files of the internal storage also says, in `release.json`, how many allow entries the write
+fence of its kernel takes (`emmc_fence_entries`; `release-info.txt` has the same line). The number is read from the
+patch series the kernel was built from, which the kernel check has tied to the image: the last value a patch gives
+`Q20_EMMC_MAX_EXTENTS` (64 since patch 0081). The installer refuses a user data that would lie in more pieces than
+that; for a release that does not say it assumes the smallest table of the series
+([`installer/lib/release.py`](../../installer/lib/release.py)).
 
 ## Release zip
 
@@ -133,15 +205,25 @@ then the release has to be assembled with `--xz`.
 checks before it unpacks anything and before it contacts the phone, and where it unpacks the release folder, is
 described at the top of `installer/lib/package.py`.
 
+## Where the files lie (fork)
+
+`blockmap.py RELEASE FOLDER` reads the two images of a finished release (its zip, or the release folder) and writes
+`system.base_fs` and `vendor.base_fs`: which blocks each file has. The next Android build takes them with
+`Q20_KEEP_LAYOUT`, so that an update from within Android brings what changed and not what only moved
+([docs/building.md](https://github.com/giannoccarol/bb2droid/blob/8d550b4ffb7a84769ff0f4990ee6911bb24b79dd/docs/building.md#keep-the-files-where-they-are)).
+
 ## Test
 
 ```sh
 tools/release/hosttest/run.sh
 tools/release/hosttest/package-test.sh
+python3 -I tools/release/hosttest/test_blockmap.py
 ```
 
 Tiny made-up inputs, no phone, no container, no network. `run.sh` tests `assemble.py`. It runs the real
-`bb10/loader/make-boot-bundle.sh`, so the payload template must exist (`bb10/payload/build.sh`).
+`bb10/loader/make-boot-bundle.sh`, so the payload template must exist (`bb10/payload/build.sh`). Both flavours are
+assembled with and without the files of the internal storage, from stand-ins for `emmc-map` and `q20-emmc-init` and
+1 MiB images; the eMMC bundle is filled with a map through `installer/lib/emmc.py` as the installer does it.
 
 `package-test.sh` tests `package.py`, the installer's reading of a zip and the launcher, against the installer's fake
 phone ([`installer/README.md`](../../installer/README.md), "Tests"); it needs a C compiler and a ksh. It checks: the
