@@ -73,6 +73,7 @@ struct q20_node_info {
     enum q20_packing packing;
     int n_modes;
     struct q20_mode modes[Q20_MAX_MODES];
+    int chip_w, chip_h;         /* size of the stills the image processor makes as JPEG files; 0: none */
     struct q20_range exposure;  /* microseconds */
     struct q20_range gain;      /* 1/256 x */
     struct q20_range focus;     /* DAC code */

@@ -1,0 +1,334 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20 input: maXTouch of the Q10
+
+q20_touch=on,atmel reads the Atmel maXTouch at 0x4a that the Q10 has in
+place of the RMI4 chip.  Nothing is written to it.  The keypad of the Q10
+often sees no key as BB10 leaves it: q20_kbd_restart=1 switches the
+scanner off and on once, as BB10 does.  Use with q20_kbd=ro
+q20_kbd_cycle=6.
+---
+--- a/arch/arm/mach-msm/board-q20-input.c
++++ b/arch/arm/mach-msm/board-q20-input.c
+@@ -389,6 +389,8 @@
+ #define Q20_KEYP_SCAN_READ	0x01
+ #define Q20_KEYP_TEST		0x14A
+ #define Q20_KEYP_RECENT		0x14B
++#define Q10_KEYP_WAKE_EN	0x2A4	/* bit 0: only the wake keys (PM8922) */
++#define Q10_KEYP_QUEUED		0x2A5	/* bits 1:0: key events not read yet (PM8922) */
+ #define Q20_PM_IRQ_BLK_SEL	0x1C0
+ #define Q20_PM_IRQ_RT_STATUS	0x1C3
+ 
+@@ -726,6 +728,41 @@
+ }
+ 
+ /*
++ * Switch the scanner off and on, every other bit as found, as BB10 does when
++ * the screen comes on.  On the Q10 the scanner BB10 leaves behind often sees
++ * no key at all until this is done (seen on the device).  q20_kbd_restart=1
++ * does it once at boot.
++ */
++static bool q10_kbd_restart_boot;
++
++static int __init q10_kbd_restart_setup(char *p)
++{
++	return p ? strtobool(p, &q10_kbd_restart_boot) : -EINVAL;
++}
++early_param("q20_kbd_restart", q10_kbd_restart_setup);
++
++static int q10_kbd_restart(void)
++{
++	u8 ctrl = 0, wake = 0;
++	int rc = q20_kbd_rd(Q20_KEYP_CTRL, &ctrl, 1);
++
++	if (!rc)
++		rc = q20_kbd_rd(Q10_KEYP_WAKE_EN, &wake, 1);
++	pr_info("q20: kbd: restart: control 0x%02x wake keys 0x%02x rc %d\n",
++		ctrl, wake, rc);
++	if (rc || !(ctrl & Q20_KEYP_CTRL_EN))
++		return rc ? rc : -ENODEV;
++	rc = q20_kbd_wr(Q10_KEYP_WAKE_EN, wake & ~1);
++	if (!rc)
++		rc = q20_kbd_wr(Q20_KEYP_CTRL, ctrl & ~Q20_KEYP_CTRL_EN);
++	msleep(5);
++	/* on again whatever happened before */
++	if (q20_kbd_wr(Q20_KEYP_CTRL, ctrl) && !rc)
++		rc = -EIO;
++	return rc;
++}
++
++/*
+  * One read of the recent-scan rows.  With sync, the protocol of
+  * pmic8xxx-keypad.c: set the read-state bit, wait two 32 kHz clocks, read,
+  * wait four clocks, put KEYP_SCAN back as it was.  A bit that is 0 is a key
+@@ -1171,7 +1208,15 @@
+ 				  const char *buf, size_t count)
+ {
+ 	int i;
++
++	if (sysfs_streq(buf, "restart")) {
++		int rc;
+ 
++		mutex_lock(&q20_kbd_lock);
++		rc = q10_kbd_restart();
++		mutex_unlock(&q20_kbd_lock);
++		return rc ? rc : count;
++	}
+ 	for (i = 0; i < ARRAY_SIZE(q20_kbd_mode_names); i++)
+ 		if (sysfs_streq(buf, q20_kbd_mode_names[i]))
+ 			break;
+@@ -1299,13 +1344,15 @@
+ static ssize_t q20_kbd_raw_show(struct device *dev,
+ 				struct device_attribute *attr, char *buf)
+ {
+-	u8 rows[Q20_KBD_READ_MAX], reg[3] = { 0, 0, 0 };
++	u8 rows[Q20_KBD_READ_MAX], reg[3] = { 0, 0, 0 }, wake = 0, queued = 0;
+ 	int i, n = Q20_KBD_ROUNDS * q20_kbd_cycle, rc, len;
+ 
+ 	mutex_lock(&q20_kbd_lock);
+ 	q20_kbd_rd(Q20_KEYP_CTRL, &reg[0], 1);
+ 	q20_kbd_rd(Q20_KEYP_SCAN, &reg[1], 1);
+ 	q20_kbd_rd(Q20_KEYP_TEST, &reg[2], 1);
++	q20_kbd_rd(Q10_KEYP_WAKE_EN, &wake, 1);
++	q20_kbd_rd(Q10_KEYP_QUEUED, &queued, 1);
+ 	rc = q20_kbd_read_rows(rows, n, q20_kbd_mode == Q20_KBD_ON ||
+ 			       q20_kbd_mode == Q20_KBD_FULL);
+ 	mutex_unlock(&q20_kbd_lock);
+@@ -1314,7 +1361,7 @@
+ 		      q20_kbd_mode_names[q20_kbd_mode], rc, q20_kbd_cycle);
+ 	for (i = 0; i < n; i++)
+ 		len += sprintf(buf + len, " %02x", rows[i]);
+-	len += sprintf(buf + len, "\n");
++	len += sprintf(buf + len, " wake 0x%02x queued 0x%02x\n", wake, queued);
+ 	return len;
+ }
+ 
+@@ -1507,6 +1554,8 @@
+ 		q20_kbd_send_end ? "end" : "", q20_kbd_send_power ?
+ 		(q20_kbd_send_end ? ",power" : "power") :
+ 		(q20_kbd_send_end ? "" : "none"));
++	if (q10_kbd_restart_boot && q10_kbd_restart())
++		pr_err("q20: kbd: the restart of the scanner failed\n");
+ 	queue_delayed_work(q20_in_wq, &q20_kbd_work, 0);
+ 	return;
+ fail:
+@@ -1964,6 +2013,8 @@
+ static int q20_touch_chip_objects, q20_touch_last_present = -1;
+ static struct q20_in_storm q20_touch_storm, q20_oj_storm;
+ static char q20_touch_product[11];
++static bool q20_touch_atmel;	/* the Q10: maXTouch at 0x4a, not RMI4 */
++static bool q10_mxt_service(void);
+ static void q20_touch_work_fn(struct work_struct *work);
+ static DECLARE_DELAYED_WORK(q20_touch_work, q20_touch_work_fn);
+ 
+@@ -1978,7 +2029,8 @@
+ 		return -EINVAL;
+ 	if (q20_in_word(p, "off"))
+ 		q20_touch_enabled = false;
+-	q20_touch_poll = q20_in_word(p, "poll");
++	q20_touch_atmel = q20_in_word(p, "atmel");
++	q20_touch_poll = q20_in_word(p, "poll") || q20_touch_atmel;
+ 	q20_touch_debug = q20_in_word(p, "debug");
+ 	q20_touch_flipx = q20_in_word(p, "flipx");
+ 	q20_touch_flipy = q20_in_word(p, "flipy");
+@@ -2185,6 +2237,9 @@
+ 						       &q20_touch_f11;
+ 	unsigned long reports = q20_touch_reports;
+ 
++	if (q20_touch_atmel)
++		return q10_mxt_service();
++
+ 	mutex_lock(&q20_touch_lock);
+ 	for (loops = 0; loops < 8 && !q20_in_gpio_level(Q20_TOUCH_ATTN);
+ 	     loops++) {
+@@ -2510,8 +2565,153 @@
+ 	}
+ 	if (bus)
+ 		put_device(bus);
++}
++
++/*
++ * Q10: Atmel maXTouch at 0x4a on the same bus and pins (BB10's mtouch
++ * configuration nevada.conf).  BB10 configured and calibrated the chip; it
++ * is only read here: the object table, the range in T9 and the messages in
++ * T5.  Nothing is written to it (the two bytes of a register address aside).
++ */
++#define Q10_MXT_ADDR		0x4a
++#define Q10_MXT_OBJ_MAX		64
++#define Q10_MXT_MSG_MAX		16
++#define Q10_MXT_DRAIN		32	/* messages per service at most */
++
++static struct {
++	u16 t5, t9;
++	int msg_len, t9_id0, t9_ids, shift_x, shift_y;
++	unsigned long msgs, other;
++	int fails;
++} q10_mxt;
++
++static int q10_mxt_read(u16 reg, u8 *buf, int len)
++{
++	u8 a[2] = { reg & 0xff, reg >> 8 };
++	struct i2c_msg m[2] = {
++		{ .addr = Q10_MXT_ADDR, .len = 2, .buf = a },
++		{ .addr = Q10_MXT_ADDR, .flags = I2C_M_RD, .len = len, .buf = buf },
++	};
++	int rc = i2c_transfer(q20_in_gsbi11.adap, m, 2);
++
++	q20_in_gsbi11.xfers++;
++	if (rc == 2)
++		return 0;
++	q20_in_gsbi11.errors++;
++	return rc < 0 ? rc : -EIO;
+ }
+ 
++/* false: the chip is given up */
++static bool q10_mxt_service(void)
++{
++	u8 m[Q10_MXT_MSG_MAX];
++	bool sent = false;
++	int n, slot, x, y;
++
++	mutex_lock(&q20_touch_lock);
++	for (n = 0; n < Q10_MXT_DRAIN; n++) {
++		if (q10_mxt_read(q10_mxt.t5, m, q10_mxt.msg_len)) {
++			if (++q10_mxt.fails >= 50) {
++				pr_err("q20: touch: maXTouch: 50 reads failed in a row: given up\n");
++				mutex_unlock(&q20_touch_lock);
++				return false;
++			}
++			break;
++		}
++		q10_mxt.fails = 0;
++		if (m[0] == 0xff || !m[0])
++			break;
++		if (q10_mxt.msgs++ < 60)
++			pr_info("q20: touch: maXTouch raw %02x %02x %02x %02x %02x %02x %02x %02x\n",
++				m[0], m[1], m[2], m[3], m[4], m[5], m[6],
++				q10_mxt.msg_len > 7 ? m[7] : 0);
++		slot = m[0] - q10_mxt.t9_id0;
++		if (slot < 0 || slot >= q10_mxt.t9_ids) {
++			if (q10_mxt.other++ < 12)
++				pr_info("q20: touch: maXTouch message id %u: %02x %02x %02x %02x %02x %02x\n",
++					m[0], m[1], m[2], m[3], m[4], m[5], m[6]);
++			continue;
++		}
++		if (slot >= q20_touch_fingers || !q20_touch_input)
++			continue;
++		x = ((m[2] << 4) | (m[4] >> 4)) >> q10_mxt.shift_x;
++		y = ((m[3] << 4) | (m[4] & 0xf)) >> q10_mxt.shift_y;
++		q20_touch_report(slot, m[1] & 0x80,
++				 min(x, q20_touch_max_x), min(y, q20_touch_max_y),
++				 m[6], m[5]);
++		sent = true;
++	}
++	if (sent) {
++		q20_touch_reports++;
++		input_mt_report_pointer_emulation(q20_touch_input, false);
++		input_sync(q20_touch_input);
++	}
++	mutex_unlock(&q20_touch_lock);
++	return true;
++}
++
++static int __init q10_mxt_scan(void)
++{
++	u8 id[7], o[6], c[4], orient;
++	int i, rid = 1, rc, rx, ry;
++
++	rc = q10_mxt_read(0, id, sizeof(id));
++	if (rc)
++		return rc;
++	pr_info("q20: touch: maXTouch: family 0x%02x variant 0x%02x version 0x%02x build 0x%02x matrix %u x %u, %u objects\n",
++		id[0], id[1], id[2], id[3], id[4], id[5], id[6]);
++	if (!id[6] || id[6] > Q10_MXT_OBJ_MAX)
++		return -ENODEV;
++	for (i = 0; i < id[6]; i++) {
++		int ids;
++
++		rc = q10_mxt_read(7 + 6 * i, o, sizeof(o));
++		if (rc)
++			return rc;
++		ids = o[5] * (o[4] + 1);
++		pr_info("q20: touch: maXTouch: T%u at 0x%04x size %u x %u, report ids %d..%d\n",
++			o[0], o[1] | (o[2] << 8), o[3] + 1, o[4] + 1,
++			ids ? rid : 0, ids ? rid + ids - 1 : 0);
++		if (o[0] == 5) {
++			q10_mxt.t5 = o[1] | (o[2] << 8);
++			q10_mxt.msg_len = o[3] + 1;
++		} else if (o[0] == 9) {
++			q10_mxt.t9 = o[1] | (o[2] << 8);
++			q10_mxt.t9_id0 = rid;
++			q10_mxt.t9_ids = ids;
++		}
++		rid += ids;
++	}
++	if (!q10_mxt.t5 || !q10_mxt.t9 || !q10_mxt.t9_ids ||
++	    q10_mxt.msg_len < 7 || q10_mxt.msg_len > Q10_MXT_MSG_MAX) {
++		pr_err("q20: touch: maXTouch: no T5 and T9 this driver can use\n");
++		return -ENODEV;
++	}
++	rc = q10_mxt_read(q10_mxt.t9 + 18, c, sizeof(c));
++	if (!rc)
++		rc = q10_mxt_read(q10_mxt.t9 + 9, &orient, 1);
++	if (rc)
++		return rc;
++	/* the first range belongs to the axis reported as y unless switched */
++	rx = c[0] | (c[1] << 8);
++	ry = c[2] | (c[3] << 8);
++	if (orient & 1)
++		swap(rx, ry);
++	pr_info("q20: touch: maXTouch: T9 ranges %d, %d orientation 0x%02x\n",
++		c[0] | (c[1] << 8), c[2] | (c[3] << 8), orient);
++	if (rx < 100 || rx > 4095)
++		rx = 1023;
++	if (ry < 100 || ry > 4095)
++		ry = 1023;
++	q20_touch_max_x = rx;
++	q20_touch_max_y = ry;
++	q10_mxt.shift_x = rx < 1024 ? 2 : 0;	/* 10 bits, left aligned */
++	q10_mxt.shift_y = ry < 1024 ? 2 : 0;
++	q20_touch_fingers = min(q10_mxt.t9_ids, Q20_TOUCH_FINGERS);
++	strlcpy(q20_touch_product, "maXTouch", sizeof(q20_touch_product));
++	return 0;
++}
++
+ static void __init q20_touch_init(void)
+ {
+ 	struct q20_rmi_fn *f2d;
+@@ -2537,6 +2737,15 @@
+ 	if (!q20_in_bus_up(&q20_in_gsbi11))
+ 		return;
+ 
++	if (q20_touch_atmel) {
++		rc = rlevel ? q10_mxt_scan() : -ENODEV;
++		if (rc) {
++			pr_err("q20: touch: no usable maXTouch at 0x%02x (%d): touch screen not started\n",
++			       Q10_MXT_ADDR, rc);
++			return;
++		}
++		goto start;
++	}
+ 	rc = rlevel ? q20_touch_scan_pdt() : -ENODEV;
+ 	if (rc && q20_touch_may_reset && (rcfg & Q20_IN_CFG_OE)) {
+ 		pr_info("q20: touch: no answer (%d): reset pulse on TLMM %d (q20_touch=...,reset)\n",
+@@ -2583,6 +2792,7 @@
+ 		q20_touch_max_y = Q20_TOUCH_SPEC_MAX;
+ 	}
+ 
++start:
+ 	rc = platform_device_register(&q20_touch_device);
+ 	if (rc) {
+ 		pr_err("q20: touch: device = %d\n", rc);
+@@ -2635,7 +2845,8 @@
+ 	if (!q20_touch_irq)
+ 		queue_delayed_work(q20_in_wq, &q20_touch_work, 0);
+ 	pr_info("q20: touch: started: \"%s\", %s, %d fingers, %d x %d, %s\n",
+-		q20_touch_product, q20_touch_f12.present ? "F12" : "F11",
++		q20_touch_product, q20_touch_atmel ? "T9" :
++		q20_touch_f12.present ? "F12" : "F11",
+ 		q20_touch_fingers, q20_touch_max_x, q20_touch_max_y,
+ 		q20_touch_irq ? "interrupt on the direct-connect line" :
+ 		"attention pin polled every 10 ms");
+-- 
+2.0

@@ -1,0 +1,267 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20 charge: the Q10's battery and rows, q20_charge=wait
+
+Told by the gauge model and the current limits BB10 leaves (DesignCap 0x1108,
+IBAT_MAX 1275 mA, IBAT_SAFE 1425 mA), the Q10 gets its own rows, all within
+BB10's for battery ID 244.  The Classic's values and checks stay as they were.
+q20_charge=wait reads and checks, and starts a charge only after "echo start".
+---
+--- a/arch/arm/mach-msm/board-q20-batt.c
++++ b/arch/arm/mach-msm/board-q20-batt.c
+@@ -2688,6 +2688,25 @@
+  * until reboot.  So does "echo stop > /proc/q20_charge".  Reboot, halt and
+  * power off switch it off first (the state BB10 hands over).
+  *
++ * The Q10 (SQN100): told by what BB10 programmed for its battery and left at
++ * the handoff, all three: gauge DesignCap 0x1108 (2180 mAh), IBAT_MAX code
++ * 21 (1275 mA) and IBAT_SAFE code 24 (1425 mA).  Only then the Q10's rows
++ * (q20k_q10_bands) are used, IBAT_MAX takes codes 4 (425 mA) and 21 (the
++ * handoff value) and nothing else, IBAT_SAFE may read 1425 mA, and the
++ * input limit must be 500 mA or less.  BB10 names this battery 244
++ * "Hamilton-SDI" by the pack's own chip (no ID resistor): 4350 mV, 1470 mA,
++ * 2100 mAh; its register value is 1470 * 95 % - 100 mA, rounded down: 1275
++ * mA.  BB10's rows for it: 3-42 C 1275 mA / 4350 mV, 42-48 C 1275 mA /
++ * 4000 mV, 48-53 C less and less / 4000 mV.  The rows here stay within those:
++ * less current below 10 C and from 42 C, none from 48 C.  The end of charge
++ * is the Classic's 125 mA (BB10: 80 mA on the Q10), so a charge ends a little
++ * earlier.  In place of the ID resistor the gauge must keep BB10's model (POR
++ * clear, DesignCap 0x1108): a pack taken out loses it.
++ *
++ * q20_charge=wait: every check and reading of the above, but no charge is
++ * started until "echo start > /proc/q20_charge"; a charge BB10 left running
++ * is switched off at boot.
++ *
+  * Needs q20_batt=on,rt,adc and q20_chg=leave.  A wake lock is held while
+  * active; while charging or with USB present the gauge poll keeps its
+  * normal interval with the screen blanked (board-q20-screenoff.c).
+@@ -2706,17 +2725,52 @@
+ #define Q20K_TIMEOUT_MIN	480	/* BB10's TCHG */
+ #define Q20K_NOCHARGE_S		120
+ #define Q20K_LOG_S		60
++#define Q20K_Q10_DESIGNCAP	0x1108	/* 2180 mAh: BB10's gauge model for battery ID 244 */
++#define Q20K_Q10_IBAT		21	/* (1275 - 225) / 50 */
++#define Q20K_Q10_IBAT_SAFE	24	/* (1425 - 225) / 50 */
+ 
+ static bool q20k_on;
++static bool q20k_wait_start;	/* q20_charge=wait: until "echo start" */
++static bool q20k_q10;		/* the Q10's battery and limits, as BB10 left them */
++
++/* The Q10's rows: within BB10's for battery ID 244 at every temperature (see above). */
++static const struct q20c_band q20k_q10_bands[] = {
++	{ INT_MIN / 2, 0, 50, 0, 0, 0, 4350 },
++	{ 50, -20, 100, Q20C_IBAT_425, Q20C_VDD_4350, 425, 4350 },
++	{ 100, -20, 420, Q20K_Q10_IBAT, Q20C_VDD_4350, 1275, 4350 },
++	{ 420, -20, 480, Q20C_IBAT_425, Q20C_VDD_4000, 425, 4000 },
++	{ 480, -30, INT_MAX / 2, 0, 0, 0, 4000 },
++};
++
++/* As q20c_band_for(), over the rows of this phone. */
++static int q20k_band_for(int t, int cur)
++{
++	const struct q20c_band *bd = q20k_q10_bands;
++	int i;
++
++	if (!q20k_q10)
++		return q20c_band_for(t, cur);
++	if (cur >= 0 && t >= bd[cur].lo + bd[cur].lo_hys && t < bd[cur].hi)
++		return cur;
++	for (i = 0; i < ARRAY_SIZE(q20k_q10_bands); i++)
++		if (t >= bd[i].lo && t < bd[i].hi)
++			return i;
++	return 0;
++}
+ 
+ static int __init q20k_setup(char *p)
+ {
+-	if (p && !strcmp(p, "on"))
++	if (p && !strcmp(p, "on")) {
+ 		q20k_on = true;
+-	else if (p && !strcmp(p, "off"))
++		q20k_wait_start = false;
++	} else if (p && !strcmp(p, "wait")) {
++		q20k_on = true;
++		q20k_wait_start = true;
++	} else if (p && !strcmp(p, "off")) {
+ 		q20k_on = false;
+-	else
+-		pr_warn("q20: charge: q20_charge=%s ignored: off or on\n", p ? p : "");
++	} else {
++		pr_warn("q20: charge: q20_charge=%s ignored: off, on or wait\n", p ? p : "");
++	}
+ 	return 0;
+ }
+ early_param("q20_charge", q20k_setup);
+@@ -2751,7 +2805,8 @@
+ 	      (reg == Q20K_VBATDET && mask == Q20K_VBATDET_MASK &&
+ 	       (val == Q20K_VBATDET_4280 || val == Q20K_VBATDET_4340)) ||
+ 	      (reg == Q20K_IBAT_MAX && mask == Q20K_IBAT_MASK &&
+-	       (val == Q20C_IBAT_425 || val == Q20C_IBAT_1075)))) {
++	       (val == Q20C_IBAT_425 ||
++		val == (q20k_q10 ? Q20K_Q10_IBAT : Q20C_IBAT_1075))))) {
+ 		q20k.refused++;
+ 		q20b_pm_refused++;
+ 		pr_err("q20: charge: write 0x%03x mask 0x%02x value 0x%02x refused\n", reg, mask, val);
+@@ -2791,7 +2846,7 @@
+ 		 Q20P_TRKLCHG(&q20p), Q20P_CHGDONE(&q20p), Q20P_CHGFAIL(&q20p));
+ }
+ 
+-/* IBAT_MAX to code 4 (425 mA) or 17 (1075 mA); the expected value of the limit check follows. */
++/* IBAT_MAX to code 4 (425 mA) or 17 (1075 mA; the Q10: 21, 1275 mA); the expected value of the limit check follows. */
+ static noinline int q20k_set_ibat(u8 code)
+ {
+ 	int rc = q20k_wr(Q20K_IBAT_MAX, Q20K_IBAT_MASK, code);
+@@ -2889,12 +2944,19 @@
+ {
+ 	if (q20p_vdd_mv(Q20P_R(0x220)) != 4350)
+ 		return "VDD_MAX is not 4350 mV";
+-	if (boot && (Q20P_R(Q20K_IBAT_MAX) & Q20K_IBAT_MASK) != Q20C_IBAT_1075)
++	if (boot && !q20k_q10 && (Q20P_R(Q20K_IBAT_MAX) & Q20K_IBAT_MASK) != Q20C_IBAT_1075)
+ 		return "IBAT_MAX is not 1075 mA (BB10's 18-42 C value)";
+ 	if (q20p_v7_mv(Q20P_R(0x221)) > 4360)
+ 		return "VDD_SAFE above 4360 mV";
+-	if (q20p_ibat_ma(Q20P_R(0x210)) > 1250)
++	if (q20k_q10) {
++		/* 1425 mA, also part of how the Q10 is told */
++		if ((Q20P_R(0x210) & Q20K_IBAT_MASK) != Q20K_Q10_IBAT_SAFE)
++			return "IBAT_SAFE is not 1425 mA";
++		if (q20p_iusb(Q20P_R(0x005)) > 500)
++			return "input limit above 500 mA";
++	} else if (q20p_ibat_ma(Q20P_R(0x210)) > 1250) {
+ 		return "IBAT_SAFE above 1250 mA";
++	}
+ 	if (Q20P_R(0x204) & Q20C_DIS)
+ 		return "CHARGE_DIS (0x204 bit 1) set";
+ 	if (Q20P_R(Q20K_CNTRL3) & Q20K_USB_SUSPEND)
+@@ -2965,7 +3027,13 @@
+ 		q20k_fail("battery temperature unknown");
+ 		goto out;
+ 	}
+-	if (!q20a_id_classic()) {
++	if (q20k_q10) {
++		if (!q20g.bb10 || r->designcap != Q20K_Q10_DESIGNCAP) {
++			q20k_fail("gauge lost BB10's battery model (Status 0x%04x DesignCap 0x%04x)",
++				  r->status, r->designcap);
++			goto out;
++		}
++	} else if (!q20a_id_classic()) {
+ 		q20k_fail("battery ID outside 127.5-172.5 kOhm");
+ 		goto out;
+ 	}
+@@ -2981,8 +3049,8 @@
+ 		goto out;
+ 	}
+ 
+-	b = q20c_band_for(t, q20k.band);
+-	bd = &q20c_bands[b];
++	b = q20k_band_for(t, q20k.band);
++	bd = q20k_q10 ? &q20k_q10_bands[b] : &q20c_bands[b];
+ 	if (b != q20k.band) {
+ 		if (bd->ibat)
+ 			pr_info("q20: charge: battery %d.%d C: BB10's row %d: %d mA, %d mV%s\n",
+@@ -2999,7 +3067,8 @@
+ 	if (!usb)
+ 		stop = "USB removed";
+ 	else if (!bd->ibat)
+-		stop = "battery outside BB10's 6-53 C rows";
++		stop = q20k_q10 ? "battery outside the Q10's 5-48 C rows" :
++			"battery outside BB10's 6-53 C rows";
+ 	else if (q20t_level >= Q20T_LVL_HOT)
+ 		stop = "SoC hot";
+ 	else if (Q20P_BATTTEMP_HOT(&q20p) || Q20P_BATTTEMP_COLD(&q20p))
+@@ -3067,6 +3136,13 @@
+ 	if (++q20k.start_count >= 2) {
+ 		snprintf(st, sizeof(st), "USB present, %s, BB10's row %d (%d mA, %d mV)",
+ 			 vcell < bd->mv - 60 ? "cell below VDD_MAX - 60 mV" : "VBATDET_LOW", b, bd->ma, bd->mv);
++		if (q20k_wait_start) {
++			if (q20k.start_count == 2)
++				pr_info("q20: charge: would start now (q20_charge=wait, nothing written): %s\n", st);
++			if (q20k.start_count > 1000)
++				q20k.start_count = 3;
++			goto out;
++		}
+ 		q20k_start(st, bd->ibat);
+ 	}
+ out:
+@@ -3114,7 +3190,9 @@
+ 	seq_printf(m, "q20_charge: %s%s\n",
+ 		   !q20k.active ? "inactive" : q20k.failed ? "FAILED (off until reboot)" :
+ 		   q20k.manual ? "stopped by hand (off until reboot)" :
+-		   q20k.charging ? "charging" : "not charging",
++		   q20k.charging ? "charging" :
++		   q20k_wait_start ? (q20k.start_count >= 2 ? "waiting for \"start\" (would charge now)" :
++				      "waiting for \"start\"") : "not charging",
+ 		   q20k.timeout ? ", safety timeout until USB is removed" : "");
+ 	if (q20k.charging)
+ 		seq_printf(m, "charging for %u s (timeout at %d min)\n",
+@@ -3128,7 +3206,10 @@
+ 	for (i = 0; i < ARRAY_SIZE(q20k_lim_regs); i++)
+ 		seq_printf(m, " %03x=%02x", q20k_lim_regs[i], q20k.lim[i]);
+ 	seq_puts(m, "\n");
+-	seq_printf(m, "writes: 0x205 IBAT_MAX code 4 (425 mA: 6-18 C, 42-53 C) / 17 (1075 mA: 18-42 C, the handoff value, back at every stop), 0x213 0x37 (4340 mV, start) / 0x34 (4280 mV, stop), 0x216 bit 7 (1 start, 0 stop); nothing else\n");
++	if (q20k_q10)
++		seq_printf(m, "writes: 0x205 IBAT_MAX code 4 (425 mA: 5-10 C, 42-48 C) / 21 (1275 mA: 10-42 C, the handoff value, back at every stop), 0x213 0x37 (4340 mV, start) / 0x34 (4280 mV, stop), 0x216 bit 7 (1 start, 0 stop); nothing else\n");
++	else
++		seq_printf(m, "writes: 0x205 IBAT_MAX code 4 (425 mA: 6-18 C, 42-53 C) / 17 (1075 mA: 18-42 C, the handoff value, back at every stop), 0x213 0x37 (4340 mV, start) / 0x34 (4280 mV, stop), 0x216 bit 7 (1 start, 0 stop); nothing else\n");
+ 	seq_printf(m, "counters: polls %lu starts %lu stops %lu eocs %lu timeouts %lu fails %lu writes %lu write_errors %lu refused %lu\n",
+ 		   q20k.polls, q20k.starts, q20k.stops, q20k.eocs, q20k.timeouts, q20k.fails,
+ 		   q20k.writes, q20k.write_errors, q20k.refused);
+@@ -3151,6 +3232,20 @@
+ 		return -EFAULT;
+ 	buf[n] = 0;
+ 	s = strim(buf);
++	if (!strcmp(s, "start")) {
++		ssize_t ret = count;
++
++		mutex_lock(&q20b_lock);
++		if (!q20k.active || q20k.failed || q20k.manual) {
++			ret = -EPERM;
++		} else if (q20k_wait_start) {
++			q20k_wait_start = false;
++			q20k.start_count = 0;
++			pr_info("q20: charge: \"start\": charging allowed from the next polls\n");
++		}
++		mutex_unlock(&q20b_lock);
++		return ret;
++	}
+ 	if (strcmp(s, "stop"))
+ 		return -EINVAL;
+ 	mutex_lock(&q20b_lock);
+@@ -3201,13 +3296,21 @@
+ 		Q20P_R(Q20K_CNTRL3), !!(Q20P_R(Q20K_CNTRL3) & Q20K_CHG_EN),
+ 		q20p_v7_mv(Q20P_R(Q20K_VBATDET)), q20p_vdd_mv(Q20P_R(0x220)),
+ 		q20p_v7_mv(Q20P_R(0x221)), q20p_iusb(Q20P_R(0x005)), q20p_tchg_min(Q20P_R(0x21B)));
++	q20k_q10 = q20g.ok && q20g.bb10 && q20g.r.designcap == Q20K_Q10_DESIGNCAP &&
++		q20k.ibat_found == Q20K_Q10_IBAT &&
++		(Q20P_R(0x210) & Q20K_IBAT_MASK) == Q20K_Q10_IBAT_SAFE;
+ 	bad = q20k_limits_bad(true);
+ 	if (bad) {
+ 		pr_err("q20: charge: %s (not the limits BB10 hands over): stays off\n", bad);
+ 		return;
+ 	}
+ 	q20k.active = true;
+-	if (Q20P_R(Q20K_CNTRL3) & Q20K_CHG_EN) {
++	if ((Q20P_R(Q20K_CNTRL3) & Q20K_CHG_EN) && q20k_wait_start) {
++		pr_info("q20: charge: CHG_EN set as found: switched off until \"start\"\n");
++		/* not confirmed: failed, tried again at every poll */
++		if (!q20k_stop("q20_charge=wait: BB10's charge switched off at boot"))
++			Q20P_R(Q20K_CNTRL3) &= ~Q20K_CHG_EN;
++	} else if (Q20P_R(Q20K_CNTRL3) & Q20K_CHG_EN) {
+ 		/* BB10 was charging at the handoff: from now on this file supervises it */
+ 		q20k.charging = true;
+ 		q20k.started = q20k.last_log = jiffies;
+@@ -3221,6 +3324,10 @@
+ 	register_reboot_notifier(&q20k_reboot_nb);
+ 	if (!proc_create("q20_charge", S_IRUSR | S_IWUSR, NULL, &q20k_proc_fops))
+ 		pr_err("q20: charge: no /proc/q20_charge\n");
+-	pr_info("q20: charge: on: BB10's rows 6-18 C 425 mA, 18-42 C 1075 mA, 42-53 C 425 mA (4000 mV in software); starts below VDD_MAX - 60 mV with USB, stops at the end of charge, outside 6-53 C, at 480 min, on any error until reboot; writes only 0x205 (codes 4, 17), 0x213 (0x37, 0x34), 0x216 bit 7\n");
++	if (q20k_q10)
++		pr_info("q20: charge: %s: the Q10's rows 5-10 C 425 mA, 10-42 C 1275 mA, 42-48 C 425 mA (4000 mV in software); starts below VDD_MAX - 60 mV with USB, stops at the end of charge, outside 5-48 C, at 480 min, on any error until reboot; writes only 0x205 (codes 4, 21), 0x213 (0x37, 0x34), 0x216 bit 7\n",
++			q20k_wait_start ? "waiting for \"start\"" : "on");
++	else
++		pr_info("q20: charge: on: BB10's rows 6-18 C 425 mA, 18-42 C 1075 mA, 42-53 C 425 mA (4000 mV in software); starts below VDD_MAX - 60 mV with USB, stops at the end of charge, outside 6-53 C, at 480 min, on any error until reboot; writes only 0x205 (codes 4, 17), 0x213 (0x37, 0x34), 0x216 bit 7\n");
+ }
+ #endif
+-- 
+2.0

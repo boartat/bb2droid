@@ -15,6 +15,7 @@
 
 #include "engine.h"
 #include "jpeg.h"
+#include "still.h"
 
 #define HISTORY 8
 /* Frame-rate cap for clients that do not ask for less. */
@@ -413,9 +414,11 @@ static void update_tone(struct q20_engine *eng, float dgain)
     eng->tone_valid = 1;
 }
 
+/* thumb: the preview frame; still: the image processor's JPEG, or NULL (then raw is the picture itself). */
 static int render_jpeg(struct q20_engine *eng, struct q20_req *req, int i, const struct q20_raw *raw,
-                       struct q20_rect mcrop, const struct q20_res *res)
+                       struct q20_rect mcrop, const struct q20_res *res, struct q20_still *still)
 {
+    struct q20_raw big;
     struct q20_out *o = &req->out[i];
     struct q20_image unused;
     struct q20_exif exif;
@@ -449,6 +452,8 @@ static int render_jpeg(struct q20_engine *eng, struct q20_req *req, int i, const
     exif.orientation_deg = req->jpeg.orientation;
     exif.exposure_ns = res->exposure_ns;
     exif.iso = res->iso;
+    if (raw->packing == Q20_UYVY)
+        exif.exposure_ns = 0; /* not known: the image processor chose it */
     exif.fnumber = eng->cfg.fnumber;
     exif.focal_mm = eng->cfg.focal_mm;
     exif.flash_fired = res->flash_state == Q20_FLASH_STATE_FIRED;
@@ -462,6 +467,28 @@ static int render_jpeg(struct q20_engine *eng, struct q20_req *req, int i, const
 
     quality = req->jpeg.quality > 0 ? req->jpeg.quality : 90;
     rc = -ENOSPC;
+    if (still != NULL && still->jpeg != NULL) {
+        int aw = eng->cfg.active_w, ah = eng->cfg.active_h, d = 1;
+        struct q20_rect c = q20_engine_fit(res->crop, o->width, o->height);
+        if (o->width == aw && o->height == ah && c.w == aw && c.h == ah)
+            rc = q20_still_copy(still, exif_len > 0 ? eng->exif : NULL, exif_len > 0 ? (size_t)exif_len : 0, blob, cap);
+        if (rc < 0) {
+            while (d < 8 && c.w / (2 * d) >= o->width && c.h / (2 * d) >= o->height)
+                d *= 2;
+            rc = q20_still_decode(still, d, &big);
+            if (rc == 0) {
+                double sx = (double)big.width / aw, sy = (double)big.height / ah;
+                mcrop.x = (int)lrint(res->crop.x * sx);
+                mcrop.y = (int)lrint(res->crop.y * sy);
+                mcrop.w = (int)lrint(res->crop.w * sx);
+                mcrop.h = (int)lrint(res->crop.h * sy);
+                raw = &big;
+            } else {
+                ALOGE("the image processor's JPEG was not decoded (%s): the still comes from the preview", strerror(-rc));
+            }
+            rc = -ENOSPC;
+        }
+    }
     for (; quality >= 40 && rc == -ENOSPC; quality -= 20) {
         struct q20_rect jc = q20_engine_fit(mcrop, o->width, o->height);
         rc = q20_rowsrc_new(&src, raw, &jc, &eng->tone, o->width, o->height, 1);
@@ -537,6 +564,30 @@ static void set_flash(struct q20_engine *eng, int on)
     }
 }
 
+/* The image processor in front of the receiver runs the 3A itself: report its settled states, and keep the
+ * precapture sequence apps wait for (a trigger, PRECAPTURE for some frames, then CONVERGED). */
+static void yuv_3a(struct q20_engine *eng, const struct q20_ctl *ctl)
+{
+    struct q20_ae *ae = &eng->ae;
+
+    if (ctl->ae_trigger == Q20_TRIGGER_CANCEL)
+        ae->precapture = 0;
+    else if (ctl->ae_trigger == Q20_TRIGGER_START && !ctl->ae_lock)
+        ae->precapture = 1;
+    if (ctl->ae_lock) {
+        ae->precapture = 0;
+        ae->state = Q20_AE_STATE_LOCKED;
+    } else if (ae->precapture > 0 && ae->precapture < 4) {
+        ae->precapture++;
+        ae->state = Q20_AE_STATE_PRECAPTURE;
+    } else {
+        ae->precapture = 0;
+        ae->state = Q20_AE_STATE_CONVERGED;
+    }
+    ae->flash_wanted = ae->dark = 0;
+    eng->awb.state = ctl->awb_lock ? Q20_AWB_STATE_LOCKED : Q20_AWB_STATE_CONVERGED;
+}
+
 static void process(struct q20_engine *eng, struct q20_req *req)
 {
     const struct q20_ctl *ctl = &req->ctl;
@@ -546,6 +597,7 @@ static void process(struct q20_engine *eng, struct q20_req *req)
     struct q20_res res;
     struct q20_exposure got;
     struct q20_rect crop, mcrop, afwin;
+    struct q20_still still;
     int has_jpeg = 0, mode, rc, i, attempt, lit;
     int ae_on = ctl->mode != Q20_MODE_OFF && ctl->ae_mode != Q20_AE_OFF;
     int64_t not_before = 0;
@@ -624,8 +676,12 @@ static void process(struct q20_engine *eng, struct q20_req *req)
     mcrop = to_mode(eng, mode, crop);
     afwin = ctl->af_region.w > 0 ? to_mode(eng, mode, ctl->af_region) : (struct q20_rect){0, 0, 0, 0};
     q20_isp_stats(&raw, eng->cfg.black, eng->cfg.white, afwin.w > 0 ? &afwin : NULL, &st);
-    q20_ae_frame(&eng->ae, ctl, &eng->lim[mode], &got, &st, eng->cfg.white - eng->cfg.black, eng->cfg.has_flash);
-    q20_awb_frame(&eng->awb, ctl, &st);
+    if (raw.packing == Q20_UYVY) {
+        yuv_3a(eng, ctl);
+    } else {
+        q20_ae_frame(&eng->ae, ctl, &eng->lim[mode], &got, &st, eng->cfg.white - eng->cfg.black, eng->cfg.has_flash);
+        q20_awb_frame(&eng->awb, ctl, &st);
+    }
     q20_af_frame(&eng->af, ctl, &st, eng->cfg.min_focus_diopters);
     if (eng->ae.state != Q20_AE_STATE_LOCKED)
         write_exposure(eng, mode, &eng->ae.want, eng->newest_seq + (uint32_t)eng->cfg.latency, 0);
@@ -656,18 +712,25 @@ static void process(struct q20_engine *eng, struct q20_req *req)
     eng->ops.shutter(eng->ops.ctx, req, res.timestamp_ns);
 
     update_tone(eng, got.dgain);
+    memset(&still, 0, sizeof(still));
+    if (has_jpeg && eng->cfg.node.chip_w > 0) {
+        rc = q20_still_take(&still);
+        if (rc < 0)
+            ALOGE("no still from the image processor (%s): it comes from the preview", strerror(-rc));
+    }
     for (i = 0; i < req->n_out; i++) {
         struct q20_out *o = &req->out[i];
         if (is_flushing(eng)) {
             o->status = -EINTR;
             continue;
         }
-        o->status = o->kind == Q20_OUT_JPEG ? render_jpeg(eng, req, i, &raw, mcrop, &res)
+        o->status = o->kind == Q20_OUT_JPEG ? render_jpeg(eng, req, i, &raw, mcrop, &res, &still)
                                             : render_image(eng, req, i, &raw, mcrop);
         if (o->status < 0)
             ALOGE("frame %u: output %d (%dx%d) not filled: %s", req->frame_number, i, o->width, o->height,
                   strerror(-o->status));
     }
+    q20_still_free(&still);
     q20_v4l2_requeue(eng->v, &f);
 
     /* The precapture flash is used up by the still, or goes dark after a while without one. */

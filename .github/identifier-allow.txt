@@ -48,3 +48,7 @@ tools/ims-probe/imsd.c email 1
 tools/ims-probe/README.md serial 1
 tools/ims-probe/hosttest/test_imsd.py serial 2
 tools/ims-probe/hosttest/test_imsd.py imei 1
+# Q10: the co-author line of two patch headers, and the placeholder serial number of the boot configuration.
+android/patches/packages_apps_Trebuchet-q20-no-grown-icon-without-animations.patch email 1
+android/patches/packages_apps_Trebuchet-q20-square-display-rotates-home.patch email 1
+devices/classic/boot/naples.json serial 1

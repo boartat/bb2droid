@@ -17,7 +17,7 @@
 <!--
   BlackBerry Classic (Q20) static overlay. Original: LineageOS 19.1
   packages/apps/Trebuchet res/xml/device_profiles.xml (rev 9b3b6b4040c9, Apache-2.0). The only difference from the
-  original is the "5_by_4" grid-option below. An xml resource is replaced as a whole file, so the rest of the original
+  original is the "5_by_3" grid-option below. An xml resource is replaced as a whole file, so the rest of the original
   is kept as is.
   After syncing Trebuchet again, diff the original against this file and carry the upstream changes over.
 
@@ -110,36 +110,38 @@
 
     </grid-option>
 
-    <!-- Q20: for the square screen (720x720 at density 193). Five columns and four rows.
-         Height: of the 691 px under the status bar, the hotseat takes 130 px, the page indicator 29 px and the top
-         margin 10 px (DeviceProfile.updateWorkspacePadding), which leaves 522 px. A cell needs about 118 px (the 77 px
-         icon with its overlap allowance, 8 px of padding, one line of text), so four rows fit unscaled and five
-         (590 px) would not.
-         Width: a cell is 137 px, about 12 mm; with four columns the 77 px icons would stand 95 px apart.
-         Icon: 64 dp is 77 px, about 6.7 mm on this panel (11.45 px per mm). The earlier grid had 56 dp at density
-         240, 84 px; the 4_by_5 grid of the original has 65 dp. Text: 14 sp is 17 px.
-         All apps uses the same five columns and sizes (numAllAppsColumns defaults to numColumns).
-         The default layout is the overlay's own default_workspace_5x4.xml: default_workspace_5x5.xml puts items in
-         row 4, which this grid does not have.
-         dbFile is a name of its own: the grid picker cannot carry items between two grids that name the same file
-         (LauncherProvider.prepForMigration). -->
+    <!-- Q10/Q20: the square screen, larger. Five columns, three rows, for display size "large" (720x720 at density
+         256: 450 x 450 dp, 378 dp of them between the status bar and the three navigation buttons) and the default
+         density 193 (597 x 597 dp).
+         Why three rows: the cells of the app list take the height of a home screen cell
+         (DeviceProfile.updateAllAppsIconSize: getCellSize().y). With four rows that is 95 px at density 256, less than
+         the icon and its name need, and the names were drawn over the icons.
+         The earlier grid was "5_by_4"; its name and database are gone on purpose, as described above. -->
     <grid-option
-        launcher:name="5_by_4"
-        launcher:numRows="4"
+        launcher:name="5_by_3"
+        launcher:numRows="3"
         launcher:numColumns="5"
-        launcher:numFolderRows="3"
+        launcher:numFolderRows="2"
         launcher:numFolderColumns="4"
         launcher:numHotseatIcons="5"
-        launcher:dbFile="launcher_5_by_4.db"
-        launcher:defaultLayoutId="@xml/default_workspace_5x4"
+        launcher:dbFile="launcher_5_by_3.db"
+        launcher:defaultLayoutId="@xml/default_workspace_5x3"
         launcher:deviceCategory="phone|multi_display" >
 
         <display-option
-            launcher:name="Q20 Square"
+            launcher:name="Q10 Square Large"
+            launcher:minWidthDps="450"
+            launcher:minHeightDps="378"
+            launcher:iconImageSize="54"
+            launcher:iconTextSize="13.0"
+            launcher:canBeDefault="true" />
+
+        <display-option
+            launcher:name="Q10 Square"
             launcher:minWidthDps="597"
-            launcher:minHeightDps="573"
-            launcher:iconImageSize="64"
-            launcher:iconTextSize="14.0"
+            launcher:minHeightDps="533"
+            launcher:iconImageSize="72"
+            launcher:iconTextSize="16.0"
             launcher:canBeDefault="true" />
 
     </grid-option>

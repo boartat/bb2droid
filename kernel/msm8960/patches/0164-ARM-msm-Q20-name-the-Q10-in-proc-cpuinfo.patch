@@ -1,0 +1,20 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20: name the Q10 in /proc/cpuinfo
+
+Text only: the machine number stays.
+---
+--- a/arch/arm/mach-msm/board-q20.c
++++ b/arch/arm/mach-msm/board-q20.c
+@@ -577,7 +577,7 @@
+ Q20_BC_LEVEL(device, 0x44);
+ Q20_BC_LEVEL(late, 0x50);
+ 
+-MACHINE_START(BB_CLASSIC, "BlackBerry Classic (Q20)")
++MACHINE_START(BB_CLASSIC, "BlackBerry Q10")
+ 	.map_io = q20_map_io,
+ 	.reserve = q20_reserve,
+ 	.init_irq = q20_init_irq,
+-- 
+2.0

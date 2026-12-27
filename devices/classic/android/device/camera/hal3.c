@@ -329,6 +329,8 @@ static int op_configure_streams(const camera3_device_t *dev, camera3_stream_conf
             break;
         case HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED:
         case HAL_PIXEL_FORMAT_YCbCr_420_888:
+        case HAL_PIXEL_FORMAT_RGBA_8888:
+        case HAL_PIXEL_FORMAT_RGBX_8888:
             if (!q20_streams_has_proc(&d->cam->streams, (int)s->width, (int)s->height)) {
                 ALOGE("configure: no output of %ux%u format 0x%x", s->width, s->height, s->format);
                 return -EINVAL;

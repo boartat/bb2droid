@@ -16,7 +16,10 @@
 
 #include <log/log.h>
 
+#include <unistd.h>
+
 #include "v4l2.h"
+#include "still.h"
 
 /* Older UAPI headers lack the packed 10-bit Bayer formats (mainline names, same values). */
 #ifndef V4L2_PIX_FMT_SBGGR10P
@@ -88,6 +91,7 @@ static const struct {
     enum q20_bayer order;
     enum q20_packing packing;
 } k_formats[] = {
+    {V4L2_PIX_FMT_UYVY, Q20_BAYER_RGGB, Q20_UYVY},
     {Q20_PIX_FMT_QRGGB10, Q20_BAYER_RGGB, Q20_RAW10_QCOM},
     {Q20_PIX_FMT_QGRBG10, Q20_BAYER_GRBG, Q20_RAW10_QCOM},
     {Q20_PIX_FMT_QGBRG10, Q20_BAYER_GBRG, Q20_RAW10_QCOM},
@@ -204,6 +208,12 @@ int q20_v4l2_probe(const struct q20_sys *sys, const char *path, struct q20_node_
             m->frame_ns = (int64_t)fi.discrete.numerator * 1000000000LL / fi.discrete.denominator;
         if (m->width >= 2 && m->height >= 2)
             info->n_modes++;
+    }
+    if (info->n_modes > 0 && info->packing == Q20_UYVY && access(Q20_CHIP_STILL, R_OK | W_OK) == 0) {
+        /* the same field as the 4:3 preview */
+        int rear = strcmp(info->card, Q20_CARD_REAR) == 0;
+        info->chip_w = rear ? 3264 : 1600;
+        info->chip_h = rear ? 2448 : 1200;
     }
     if (info->n_modes == 0) {
         ALOGE("%s (%s): no frame size offered", path, info->card);

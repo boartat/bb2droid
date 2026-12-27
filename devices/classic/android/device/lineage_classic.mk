@@ -10,6 +10,9 @@
 #   htc 19.1   htc-msm8960-dev/android_device_htc_msm8960-common@8cf25d2 msm8960.mk (go_defaults.mk, 2 GiB RAM)
 #
 
+# The name of this port: it ends up in the version under Settings, behind UNOFFICIAL (vendor/lineage/config/version.mk).
+TARGET_UNOFFICIAL_BUILD_ID := Naples
+
 # The phone is Wi-Fi only for now. While there is no RIL the telephony packages are left out.
 # Set to true, this switches to common_mini_phone.mk + aosp_base_telephony.mk.
 Q20_WITH_TELEPHONY ?= false
@@ -31,7 +34,7 @@ $(call inherit-product, device/blackberry/classic/device.mk)
 PRODUCT_DEVICE := classic
 PRODUCT_NAME := lineage_classic
 PRODUCT_BRAND := BlackBerry
-PRODUCT_MODEL := Classic
+PRODUCT_MODEL := Q10
 PRODUCT_MANUFACTURER := BlackBerry
 
 # The phone never had a stock Android build, so there is no fingerprint to imitate. The default

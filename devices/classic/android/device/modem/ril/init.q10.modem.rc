@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The bb2droid Authors
+# BlackBerry Q10. In place of rild.rc's definition: init reads this file first and keeps the first one of a service.
+# Q10: the modem is first opened by this service; it starts only with persist.vendor.q10.modem=on
+service vendor.ril-daemon /vendor/bin/hw/rild
+    class main
+    user radio
+    group radio cache inet misc audio log readproc wakelock
+    capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW
+    disabled
+
+on property:persist.vendor.q10.modem=on
+    enable vendor.ril-daemon

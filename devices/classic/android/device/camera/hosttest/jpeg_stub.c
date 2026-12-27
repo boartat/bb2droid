@@ -43,3 +43,30 @@ int q20_exif_build(const struct q20_exif *exif, const uint8_t *thumb, size_t thu
     memcpy(dst, "Exif\0\0", 6);
     return 6;
 }
+
+/* Q10: stand-ins for ../still.c. There is no image processor here, so a still comes from the preview, as it does on
+ * the phone when the processor gives none. */
+#include "still.h"
+
+int q20_still_take(struct q20_still *s)
+{
+    memset(s, 0, sizeof(*s));
+    return -ENODEV;
+}
+
+int q20_still_copy(const struct q20_still *s, const uint8_t *app1, size_t app1_len, uint8_t *dst, size_t cap)
+{
+    (void)s, (void)app1, (void)app1_len, (void)dst, (void)cap;
+    return -ENODEV;
+}
+
+int q20_still_decode(struct q20_still *s, int denom, struct q20_raw *raw)
+{
+    (void)s, (void)denom, (void)raw;
+    return -ENODEV;
+}
+
+void q20_still_free(struct q20_still *s)
+{
+    memset(s, 0, sizeof(*s));
+}

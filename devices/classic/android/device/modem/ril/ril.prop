@@ -12,7 +12,7 @@ vendor.rild.libargs=-d /dev/smdcntl0 -i rmnet0 -l auto
 # Switch SMS on only together with config_sms_capable=true: without it telephony acknowledges every
 # received message as handled and drops it, and the network does not send it again.
 # A call's audio is the audio HAL's (dev flavour: audio/voice.prop and the boot word
-# q20_audio_voice=on). Emergency numbers are refused by the RIL (dial() in q20-ril.c).
+# q20_audio_voice=on). Emergency numbers go to the modem (dial() in q20-ril.c).
 # One CALL_RING from the RIL per incoming call; telephony repeats it.
 ro.telephony.call_ring.multiple=false
 # Data goes ahead by default. With "hold" here, SETUP_DATA_CALL answers a temporary failure (retry in

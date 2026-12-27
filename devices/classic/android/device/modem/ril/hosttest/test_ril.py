@@ -38,7 +38,8 @@ HARNESS = None
 PTR = struct.calcsize('P')
 # What libq20-ril may send with SMS and calls off; the kernel's allow-list (patch 0120) has all of it.
 RIL_MESSAGES = {(0, 0x22), (0, 0x23), (2, 0x23), (2, 0x25), (3, 0x20), (3, 0x24), (11, 0x20), (11, 0x21), (11, 0x24),
-                (11, 0x2F), (1, 0x20), (1, 0x21), (1, 0x22), (1, 0x2A), (1, 0x2B), (1, 0x2D), (0x1A, 0x21)}
+                (11, 0x2F), (1, 0x20), (1, 0x21), (1, 0x22), (1, 0x2A), (1, 0x2B), (1, 0x2D), (0x1A, 0x21),
+                (2, 0x2D), (2, 0x2E)}  # get and set operating mode (set: patch 0130, q20_modem_allow=mode)
 FULL_IPV4 = re.compile(r'\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b')
 # Patch 0124 (kernel/msm8960/patches): what the boot word q20_modem_allow=wms / =voice adds to the kernel's
 # allow-list, which is exactly what the library sends with ro.vendor.q20.ril.sms / .voice on: WMS set event
@@ -136,6 +137,10 @@ class TelephonyModem(fake_modem.DeviceModem):
         self.calls = {}                  # ID: [state, direction, number, presentation]
         self.next_call = 1
         self.dtmf = []                   # (message, call ID, digit or None)
+        self.dialled = []                # the TLVs of every dial
+        self.oprt = 0                    # DMS operating mode: 0 online, 1 low power
+        self.oprt_fail = False           # set operating mode refused
+        self.modes = []                  # every mode asked for
         self.asked = []                  # services of every CTL get client ID
 
     # --- requests ----------------------------------------------------------------------------
@@ -154,6 +159,20 @@ class TelephonyModem(fake_modem.DeviceModem):
             self.put(frame)
 
     def service(self, svc, msg, body=b''):
+        if (svc, msg) == (2, 0x2D):
+            return fake_modem.result_ok() + fake_modem.tlv(0x01, bytes([self.oprt]))
+        if (svc, msg) == (2, 0x2E):
+            t = tlv_types(body)
+            # Patch 0130: exactly the mode TLV, online or low power.
+            if set(t) != {0x01} or len(t[0x01]) != 1 or t[0x01][0] > 1:
+                self.violations.append((svc, msg, sorted(t)))
+            self.modes.append(t[0x01][0])
+            if self.oprt_fail:
+                return fake_modem.result_fail(0x0052)
+            self.oprt = t[0x01][0]
+            return fake_modem.result_ok()
+        if self.oprt and (svc, msg) in ((1, 0x20), (5, 0x20), (9, 0x20)):
+            self.violations.append((svc, msg, 'radio off'))
         if svc not in (5, 9):
             return super().service(svc, msg, body)
         t = tlv_types(body)
@@ -202,6 +221,7 @@ class TelephonyModem(fake_modem.DeviceModem):
         if msg == 0x2F:
             return fake_modem.result_ok() + self.call_tlvs(0x10, 0x11)
         if msg == 0x20:
+            self.dialled.append(dict(t))
             cid = self.next_call
             self.next_call += 1
             self.calls[cid] = [1, 1, t[0x01].decode(), 0]          # origination, MO
@@ -279,12 +299,13 @@ class TelephonyModem(fake_modem.DeviceModem):
 class Driver:
     """The harness in interactive mode against a TelephonyModem: commands in, lines out as they come."""
 
-    def __init__(self, props, mode='normal', refuse_services=()):
+    def __init__(self, props, mode='normal', refuse_services=(), oprt=0, oprt_fail=False):
         self.dir = tempfile.mkdtemp(prefix='q20ril-', dir='/tmp')     # Unix socket paths must be short
         image = fake_modem.Image(os.path.join(self.dir, 'smem'), os.path.join(self.dir, 'ipc'))
         sock = os.path.join(self.dir, 'dev')
         self.modem = TelephonyModem(image, sock, mode=mode, refuse_services=refuse_services)
-        env = dict(os.environ, Q20_HARNESS_INTERACTIVE='1')
+        self.modem.oprt, self.modem.oprt_fail = oprt, oprt_fail
+        env = dict(os.environ, Q20_HARNESS_INTERACTIVE='1', Q20_HARNESS_WAIT_MS='3000')
         path = os.path.join(self.dir, 'props')
         with open(path, 'w') as f:
             f.write(props)
@@ -477,8 +498,11 @@ class RilTest(unittest.TestCase):
         self.assertIn('INIT version=12', out)
         self.assertIn('STATE 10', out)                          # RADIO_STATE_ON
         self.assertIn('e=0', self.resp(out, 'radio_power'))
-        self.assertIn('e=54', self.resp(out, 'radio_power_off'))            # OPERATION_NOT_ALLOWED
-        self.assertIn('STATE_AFTER_POWER_OFF 10', out)                      # still reported on
+        self.assertIn('e=0', self.resp(out, 'radio_power_off'))
+        self.assertIn('STATE_AFTER_POWER_OFF 0', out)                       # RADIO_STATE_OFF
+        self.assertIn('e=0', self.resp(out, 'radio_power_on_again'))
+        self.assertIn('STATE_AFTER_POWER_ON 10', out)
+        self.assertEqual(modem.mode_requests, [b'\x01\x01\x00\x01', b'\x01\x01\x00\x00'])  # low power, online
         self.assertIn('value=M8960A-TEST-REVISION', self.resp(out, 'baseband'))
         self.assertIn('value=%s' % fake_modem.IMEI_LIKE, self.resp(out, 'imei'))
         self.assertIn('[0]=%s [1]=00' % fake_modem.IMEI_LIKE, self.resp(out, 'identity'))
@@ -518,10 +542,10 @@ class RilTest(unittest.TestCase):
         self.assertIn('e=6', self.resp(out, 'unknown_request'))
         for unsol in ('UNSOL 1000', 'UNSOL 1019', 'UNSOL 1002'):
             self.assertIn(unsol, out)
-        # Modem state left alone: no start or stop of a call, no operating mode, no network
+        # Modem state left alone: no start or stop of a call, no network
         # selection, no profile write, no SMS, no call.
         sent = set(modem.requests)
-        for svc, msg in ((1, 0x20), (1, 0x21), (1, 0x27), (1, 0x28), (2, 0x2E), (3, 0x33), (3, 0x22), (5, 0x20),
+        for svc, msg in ((1, 0x20), (1, 0x21), (1, 0x27), (1, 0x28), (3, 0x33), (3, 0x22), (5, 0x20),
                          (9, 0x20)):
             self.assertNotIn(msg, [m for s, _, m in sent if s == svc], (svc, msg))
         self.assertIn('iface rmnet0 up llp=ip qos=on ipv4 set /30 mtu 1500', log)   # as WDA reports the port
@@ -533,6 +557,63 @@ class RilTest(unittest.TestCase):
         self.assertIn('STATE_AFTER_SHUTDOWN 1', out)
         self.assertIn('e=1', self.resp(out, 'baseband_after_shutdown'))
         self.assertEqual(modem.held, set())
+
+    def test_airplane_mode(self):
+        d = Driver(SMS_ON + VOICE_ON, mode='nocall')
+        try:
+            self.assertEqual(d.cmd('state'), 'RESP state 10')
+            self.assertIn('e=0', d.cmd('power 1'))                         # already on: nothing sent
+            self.assertEqual(d.modem.modes, [])
+            self.assertIn('status=0', d.cmd('data'))
+            self.assertTrue(d.modem.call_up)
+            start = d.mark()
+            self.assertIn('e=0', d.cmd('power 0'))
+            for unsol in (1000, 1002, 1010):                               # radio, network, data call list
+                d.wait('^UNSOL %d ' % unsol, start)
+            self.assertFalse(d.modem.call_up)                              # our data call ended first
+            self.assertEqual(d.cmd('state'), 'RESP state 0')
+            self.assertIn('[0]=0 ', d.cmd('voice_reg'))                    # not registered, not searching
+            for line in ('data', 'dial 0101234', 'send_sms - ' + SUBMIT[2:].hex()):
+                self.assertIn('e=1', d.cmd(line))                          # RADIO_NOT_AVAILABLE
+            self.assertIn('e=0', d.cmd('power 0'))                         # again: nothing sent
+            time.sleep(11)                                                 # a poller round changes nothing
+            self.assertEqual(d.cmd('state'), 'RESP state 0')
+            self.assertIn('[0]=0 ', d.cmd('voice_reg'))
+            start = d.mark()
+            self.assertIn('e=0', d.cmd('power 1'))
+            d.wait('^UNSOL 1000 ', start)
+            self.assertEqual(d.cmd('state'), 'RESP state 10')
+            self.assertIn('[0]=2 ', d.cmd('voice_reg'))                    # searching until read
+            time.sleep(11)
+            self.assertIn('[0]=1 ', d.cmd('voice_reg'))                    # registered again
+            self.assertIn('status=0', d.cmd('data'))
+            self.assertIn('e=0', d.cmd('dial 0101234'))
+            self.assertEqual(d.modem.modes, [1, 0])
+            self.assertEqual(d.modem.violations, [])
+        finally:
+            d.close()
+
+    def test_airplane_mode_refused(self):
+        # The kernel without q20_modem_allow=mode: the radio stays reported on, as it is.
+        d = Driver(VOICE_ON, oprt_fail=True)
+        try:
+            self.assertIn('e=54', d.cmd('power 0'))                        # OPERATION_NOT_ALLOWED
+            self.assertEqual(d.cmd('state'), 'RESP state 10')
+            self.assertIn('e=0', d.cmd('dial 0101234'))
+        finally:
+            d.close()
+
+    def test_airplane_mode_at_start(self):
+        # Left in low power (BB10's airplane mode, or rild started again): reported off, then switched on.
+        d = Driver(VOICE_ON, oprt=1)
+        try:
+            self.assertEqual(d.cmd('state'), 'RESP state 0')
+            self.assertEqual(d.modem.modes, [])
+            self.assertIn('e=0', d.cmd('power 1'))
+            self.assertEqual(d.cmd('state'), 'RESP state 10')
+            self.assertEqual(d.modem.modes, [0])
+        finally:
+            d.close()
 
     def test_start_when_no_call(self):
         out, log, modem = self.run_harness('nocall')
@@ -906,16 +987,19 @@ class RilTest(unittest.TestCase):
             self.assertEqual(sess.calls(), [])
             self.assertIn('cause=16 vendor=qmi end reason 240', sess.cmd('last_fail'))
             self.assertIn(' e=41 ', sess.cmd('hangup_foreground'))                         # INVALID_STATE: none
-            # An emergency number: refused here, nothing sent to the modem.
-            dials = [m for s, _, m in modem.requests if s == 9].count(0x20)
-            self.assertIn(' e=2 ', sess.cmd('dial 112'))
-            self.assertIn(' e=2 ', sess.cmd('dial 911'))
-            self.assertEqual([m for s, _, m in modem.requests if s == 9].count(0x20), dials)
-            self.assertIn('vendor=emergency number refused', sess.cmd('last_fail'))
+            # Emergency numbers (the simulated modem only): passed on as dialled, without the caller ID TLV.
+            for number in ('112', '119'):
+                start = sess.mark()
+                modem.dialled.clear()
+                self.assertIn(' e=0 ', sess.cmd('dial %s 1' % number))
+                self.assertEqual(modem.dialled, [{0x01: number.encode()}])
+                sess.wait(r'^UNSOL 1001 ', start)
+                self.assertEqual([c['number'] for c in sess.calls()], [number])
+                self.assertIn(' e=0 ', sess.cmd('hangup_foreground'))
             self.assertEqual(sess.seen(r'^UNSOL 1018 ', 0, 0), [])                         # no ring for MO calls
         finally:
             log = self.finish(sess)
-        self.assertEqual(log.count('an emergency number, refused'), 2, log)
+        self.assertEqual(log.count('an emergency number, passed to the modem'), 2, log)
         self.assertNotIn(5, sess.modem.asked)
 
     def test_call_incoming(self):

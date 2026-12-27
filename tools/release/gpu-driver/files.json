@@ -1,0 +1,54 @@
+{
+ "files": [
+  {
+   "path": "vendor/lib/egl/libEGL_adreno.so",
+   "size": 153724,
+   "sha256": "67c2403531305cbcae9992c3ea7b347c33a4254c48c14c3b2d09631f75e4728d"
+  },
+  {
+   "path": "vendor/lib/egl/libGLESv2_adreno.so",
+   "size": 1009168,
+   "sha256": "e517b3cfb189c504caf6d66f04ffe22808d7f756f302fc7c757dbb2d5ff707a0"
+  },
+  {
+   "path": "vendor/lib/egl/libGLESv1_CM_adreno.so",
+   "size": 202132,
+   "sha256": "ccf713b8608fbe82174102ab5354323cb3b34f13ca009551bbb8929c65bc282f"
+  },
+  {
+   "path": "vendor/lib/egl/eglsubAndroid.so",
+   "size": 38128,
+   "sha256": "f5fafdd1d7ba712d321083accd90ded4e0889f59758a934a9e191ff0d7984873"
+  },
+  {
+   "path": "vendor/lib/egl/libq3dtools_adreno.so",
+   "size": 558712,
+   "sha256": "079a0360cfd1dbbdb7946acba008208befdc6d86311fd32c5daeb03b8fcb5cbc"
+  },
+  {
+   "path": "vendor/lib/egl/libGLESv2S3D_adreno.so",
+   "size": 66756,
+   "sha256": "eba2b41d2205fcb5a793eac20e7237dac0efab64e721bcae0897e95b308c740d"
+  },
+  {
+   "path": "vendor/lib/libgsl.so",
+   "size": 63060,
+   "sha256": "33c4dc4fe91785091df6ad5ba35aae923ddc5d79463facedcb54d42dbfe051bb"
+  },
+  {
+   "path": "vendor/lib/libadreno_utils.so",
+   "size": 5252,
+   "sha256": "ee7ff1371b107ffb3031c566ee61e87e4a1feadc4949fae05bb2979c388d0461"
+  },
+  {
+   "path": "vendor/lib/libsc-a2xx.so",
+   "size": 1555644,
+   "sha256": "7651483b696c22396f3886e1c10c61549c278017b3fd83046ba9f8a33b1e3847"
+  },
+  {
+   "path": "vendor/lib/libstlport.so",
+   "size": 243260,
+   "sha256": "977a9eb08e014b6c67f8f79778e81ff2a6705c8397ac6290faf21bc67739e119"
+  }
+ ]
+}

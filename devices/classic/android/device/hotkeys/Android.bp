@@ -16,3 +16,14 @@ cc_binary {
         "-Werror",
     ],
 }
+
+// q20-touchfuzz: keeps the picture still under a finger held still (Q10). See the top of q20-touchfuzz.c.
+cc_binary {
+    name: "q20-touchfuzz",
+    vendor: true,
+    srcs: ["q20-touchfuzz.c"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+}

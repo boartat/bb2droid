@@ -106,11 +106,11 @@ struct sensor_facts {
 
 static const struct sensor_facts k_rear = {
     Q20_CARD_REAR, CAMERA_FACING_BACK, Q20_REAR_ORIENTATION, 3.674f, 2.2f, 3.5f, 10.0f, 0.5f, 0, 64,
-    "BlackBerry Classic",
+    "Q10",
 };
 static const struct sensor_facts k_front = {
     Q20_CARD_FRONT, CAMERA_FACING_FRONT, Q20_FRONT_ORIENTATION, 2.821f, 2.8f, 1.9f, 0.0f, 0.0f, 1, 42,
-    "BlackBerry Classic",
+    "Q10",
 };
 
 static int add_capture_camera(const struct sensor_facts *f, int has_flash)
@@ -138,8 +138,8 @@ static int add_capture_camera(const struct sensor_facts *f, int has_flash)
     cam->cfg.node = node;
     cam->cfg.preview_mode = preview;
     cam->cfg.still_mode = still;
-    cam->cfg.active_w = node.modes[still].width;
-    cam->cfg.active_h = node.modes[still].height;
+    cam->cfg.active_w = node.chip_w > 0 ? node.chip_w : node.modes[still].width;
+    cam->cfg.active_h = node.chip_w > 0 ? node.chip_h : node.modes[still].height;
     cam->cfg.black = property_get_int32(f->facing == CAMERA_FACING_BACK ? "persist.vendor.camera.q20.black_rear"
                                                                          : "persist.vendor.camera.q20.black_front",
                                         f->black);
@@ -162,7 +162,7 @@ static int add_capture_camera(const struct sensor_facts *f, int has_flash)
     cam->cfg.saturation = 1.25f;
     {
         /* The active array's share of the widest mode, on the sensor width of the slot (square pixels). */
-        int widest = 0, k;
+        int widest = node.chip_w, k;
         for (k = 0; k < node.n_modes; k++)
             if (node.modes[k].width > widest)
                 widest = node.modes[k].width;
@@ -377,7 +377,7 @@ camera_module_t HAL_MODULE_INFO_SYM __attribute__((visibility("default"))) = {
         .module_api_version = CAMERA_MODULE_API_VERSION_2_4,
         .hal_api_version = HARDWARE_HAL_API_VERSION,
         .id = CAMERA_HARDWARE_MODULE_ID,
-        .name = "BlackBerry Classic cameras (V4L2 raw capture, software pipeline) and torch",
+        .name = "BlackBerry Q10 cameras (M9MO image processor over V4L2)",
         .author = "The bb2droid Authors",
         .methods = &q20_module_methods,
     },

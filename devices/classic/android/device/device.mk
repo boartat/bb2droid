@@ -22,14 +22,14 @@ PRODUCT_SHIPPING_API_LEVEL := 19
 # compatibility check [flo][klte][jf][htc][blue].
 PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE := true
 
-# Density 193 (BoardConfig.mk, vendor.prop). For a density between two buckets Android takes the
-# resources of the next bucket up, hdpi (240), so that is the one the build keeps in the apps it
-# compiles; the LineageOS tree for the Zinwa Q25 (same panel, same density) sets the same. Launcher
+# Density 256 (BoardConfig.mk, vendor.prop). For a density between two buckets Android takes the
+# resources of the next bucket up, xhdpi (320), so that is the one the build keeps in the apps it
+# compiles. Launcher
 # icons are mipmaps, which keep every density. For prebuilt apps that come in one file per density:
-# hdpi first, then xhdpi.
+# xhdpi first, then hdpi.
 PRODUCT_AAPT_CONFIG := normal
-PRODUCT_AAPT_PREF_CONFIG := hdpi
-PRODUCT_AAPT_PREBUILT_DPI := hdpi xhdpi
+PRODUCT_AAPT_PREF_CONFIG := xhdpi
+PRODUCT_AAPT_PREBUILT_DPI := xhdpi hdpi
 
 # The microSD card is the internal storage. There is no separate removable card.
 PRODUCT_CHARACTERISTICS := nosdcard
@@ -235,6 +235,7 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/bin/q20-keys.sh:$(TARGET_COPY_OUT_VENDOR)/bin/q20-keys.sh
 PRODUCT_PACKAGES += \
     q20-evread \
+    q20-touchfuzz \
     Q20Keys
 # Q20Keys (keysapp/): the key-settings entry in the launcher. Signed with the platform key and
 # running as android.uid.system so that it can write persist.q20.key.*. Its process stays running
@@ -264,6 +265,33 @@ PRODUCT_COPY_FILES += \
 # permission (camera) it asks for itself.
 PRODUCT_PACKAGES += \
     Q20CamTest
+
+# Q10 Camera (org.q10.camera): the camera app, in place of Camera2 (q10camera/Android.bp). The system
+# gives its permissions at the first boot, as to any preinstalled default camera.
+PRODUCT_PACKAGES += \
+    Q10Camera
+
+# Q10 drivers that are kernel modules (camera, headset jack, NFC bus): scripts that load them, with a guard against
+# a start loop. The modules themselves: q10-modules/build.sh, BoardConfig.mk.
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/q10-modules/init.q10.early.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.q10.early.rc \
+    $(LOCAL_PATH)/q10-modules/init.q10.modules.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.q10.modules.rc \
+    $(LOCAL_PATH)/q10-modules/q10-early.sh:$(TARGET_COPY_OUT_VENDOR)/bin/q10-early.sh \
+    $(LOCAL_PATH)/q10-modules/q10-modules.sh:$(TARGET_COPY_OUT_VENDOR)/bin/q10-modules.sh
+
+# NFC of the Q10 (nfc-q10/): reads and writes tags. VINTF: manifest_nfc.xml, added by BoardConfig.mk.
+PRODUCT_PACKAGES += \
+    NfcNci \
+    android.hardware.nfc@1.0-impl \
+    android.hardware.nfc@1.0-service \
+    nfc_nci.classic
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.nfc.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.nfc.xml \
+    $(LOCAL_PATH)/nfc-q10/libnfc-nci.conf:$(TARGET_COPY_OUT_VENDOR)/etc/libnfc-nci.conf
+
+# The clock widget of the default home screen (naplesclock/Android.bp).
+PRODUCT_PACKAGES += \
+    NaplesClock
 
 # ---------------------------------------------------------------------------
 # Feature declarations

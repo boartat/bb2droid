@@ -13,7 +13,7 @@
   (audio section of device.mk) and adds the remote submix module and, with Bluetooth, the
   Bluetooth module.
 
-  - Earpiece, speaker and the built-in (handset) microphone. No headset, Bluetooth SCO or
+  - Earpiece, speaker and the built-in (handset) microphone. No Bluetooth SCO or
     telephony device. Apps in communication mode play to the earpiece unless they choose the
     speaker. Calls: with halVersion 2.0 the policy sets the primary output's device (earpiece or
     speaker) in call mode; the HAL then starts the voice of the call itself
@@ -57,10 +57,18 @@
         </devicePort>
         <devicePort tagName="Built-In Mic" type="AUDIO_DEVICE_IN_BUILTIN_MIC" role="source">
         </devicePort>
+        <devicePort tagName="Wired Headset" type="AUDIO_DEVICE_OUT_WIRED_HEADSET" role="sink">
+        </devicePort>
+        <devicePort tagName="Wired Headphones" type="AUDIO_DEVICE_OUT_WIRED_HEADPHONE" role="sink">
+        </devicePort>
+        <devicePort tagName="Wired Headset Mic" type="AUDIO_DEVICE_IN_WIRED_HEADSET" role="source">
+        </devicePort>
     </devicePorts>
     <routes>
         <route type="mix" sink="Earpiece" sources="primary output"/>
         <route type="mix" sink="Speaker" sources="primary output"/>
-        <route type="mix" sink="primary input" sources="Built-In Mic"/>
+        <route type="mix" sink="primary input" sources="Built-In Mic,Wired Headset Mic"/>
+        <route type="mix" sink="Wired Headset" sources="primary output"/>
+        <route type="mix" sink="Wired Headphones" sources="primary output"/>
     </routes>
 </module>

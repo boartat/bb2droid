@@ -224,6 +224,17 @@ DEVICE_MANIFEST_FILE += $(DEVICE_PATH)/manifest_camera.xml
 TARGET_VENDOR_PROP += $(DEVICE_PATH)/camera/camera.prop
 endif
 
+# The Q10's NFC and GPS (device.mk), and its kernel modules (q10-modules/build.sh puts them into out/; they fit the
+# kernel they were built with only).
+DEVICE_MANIFEST_FILE += $(DEVICE_PATH)/manifest_nfc.xml
+ifeq ($(Q20_WITH_TELEPHONY),true)
+DEVICE_MANIFEST_FILE += $(DEVICE_PATH)/manifest_gnss.xml
+endif
+BOARD_VENDOR_KERNEL_MODULES := $(wildcard $(DEVICE_PATH)/q10-modules/out/*.ko)
+ifeq ($(BOARD_VENDOR_KERNEL_MODULES),)
+$(warning Q10: no kernel modules in $(DEVICE_PATH)/q10-modules/out: no camera, headset or NFC. Run q10-modules/build.sh)
+endif
+
 # ---------------------------------------------------------------------------
 # Properties
 # ---------------------------------------------------------------------------
@@ -242,11 +253,10 @@ TARGET_PRODUCT_PROP += $(DEVICE_PATH)/perf/product.prop
 # ---------------------------------------------------------------------------
 # Display
 # ---------------------------------------------------------------------------
-# 720x720 at 3.5 inches is about 291 ppi. 193 gives 597x597 dp, one step below the 600 dp at which
-# tablet layouts start; the value and the reason are those of the LineageOS tree for the Zinwa Q25
-# (same panel). The history of the choice is in vendor.prop ("Display"), whose ro.sf.lcd_density must
+# 720x720 at 3.5 inches is about 291 ppi. 256 gives 450x450 dp: large text and icons. Until
+# 2026-12-27 it was 193, the value of the LineageOS tree for the Zinwa Q25 (same panel). The history of the choice is in vendor.prop ("Display"), whose ro.sf.lcd_density must
 # stay equal to this: the build writes this one to /system/build.prop, init reads vendor.prop after it.
-TARGET_SCREEN_DENSITY := 193
+TARGET_SCREEN_DENSITY := 256
 
 # ---------------------------------------------------------------------------
 # Graphics: the board flags live in the graphics fragment

@@ -25,4 +25,6 @@
          To try it on a running phone without this overlay: setprop debug.disable_screen_decorations true, then
          restart SystemUI (the property stops ScreenDecorations.start altogether). -->
     <bool name="config_enablePrivacyDot">false</bool>
+    <!-- Rows of tiles on a page of the quick settings (the original: 4); see qs_tile_height in dimens.xml. -->
+    <integer name="quick_settings_max_rows">2</integer>
 </resources>

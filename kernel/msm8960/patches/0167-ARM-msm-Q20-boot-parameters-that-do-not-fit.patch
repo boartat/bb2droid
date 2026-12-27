@@ -1,0 +1,79 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20: boot parameters that do not fit
+
+The Q10's command line has 12 of its 1024 bytes left. Take more words
+from the configuration.
+---
+--- a/arch/arm/mach-msm/Kconfig
++++ b/arch/arm/mach-msm/Kconfig
+@@ -1619,6 +1619,15 @@
+ 	  torch only: off in q20_android_defconfig.  See
+ 	  arch/arm/mach-msm/board-q20-torch.c.
+ 
++config Q20_EXTRA_PARAMS
++	string "Q20: more boot parameters"
++	depends on MACH_BB_CLASSIC && ARCH_MSM8960
++	default ""
++	help
++	  Parameters with an early_param handler that do not fit the 1024
++	  bytes of the command line, such as q20_modem= and
++	  q20_audio_voice=.  See arch/arm/mach-msm/board-q20-extra.c.
++
+ config Q20_MOD_EXPORTS
+ 	bool "Q20: symbols for loadable test drivers (test aid)"
+ 	depends on MACH_BB_CLASSIC && ARCH_MSM8960 && MODULES && CMA && VIDEO_V4L2
+--- a/arch/arm/mach-msm/Makefile
++++ b/arch/arm/mach-msm/Makefile
+@@ -361,6 +361,7 @@
+ obj-$(CONFIG_Q20_IDLE) += board-q20-idle.o
+ obj-$(CONFIG_Q20_GSBI8_I2C) += board-q20-gsbi8.o
+ obj-$(CONFIG_Q20_TORCH) += board-q20-torch.o
++obj-$(CONFIG_MACH_BB_CLASSIC) += board-q20-extra.o
+ obj-$(CONFIG_Q20_MOD_EXPORTS) += board-q20-mod-exports.o
+ obj-$(CONFIG_Q20_CAMERA_PROBE) += board-q20-camera.o
+ obj-$(CONFIG_Q20_CAMERA_CAPTURE) += board-q20-camera-capture.o
+--- /dev/null	1970-01-01 09:00:00
++++ b/arch/arm/mach-msm/board-q20-extra.c	2026-12-27 16:56:46
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Copyright The bb2droid Authors */
++/*
++ * BlackBerry Classic (Q20) and Q10: words of the command line that do not
++ * fit its 1024 bytes (CONFIG_Q20_EXTRA_PARAMS), given to their early_param
++ * handlers from q20_map_io(), right after the command line itself.  Not
++ * for words that are looked at before that (mem=, q20_ramcon=).
++ */
++#include <linux/kernel.h>
++#include <linux/init.h>
++#include <linux/string.h>
++#include <asm/mach-types.h>
++
++static char q20_extra[] __initdata = CONFIG_Q20_EXTRA_PARAMS;
++
++void __init q20_extra_params(void);
++
++void __init q20_extra_params(void)
++{
++	if (!machine_is_bb_classic() || !q20_extra[0])
++		return;
++	pr_info("q20: extra parameters: %s\n", q20_extra);
++	parse_early_options(q20_extra);
++}
+--- a/arch/arm/mach-msm/board-q20.c
++++ b/arch/arm/mach-msm/board-q20.c
+@@ -372,8 +372,11 @@
+ static void __init q20_map_breadcrumb(void) { }
+ #endif
+ 
++void __init q20_extra_params(void);	/* board-q20-extra.c */
++
+ static void __init q20_map_io(void)
+ {
++	q20_extra_params();	/* q20_modem= is read by Q20_A2_MAP_IO() */
+ 	msm_shared_ram_phys = Q20_SHARED_RAM_PHYS;
+ 	msm_map_msm8960_io(); Q20_A2_MAP_IO();
+ 	q20_map_breadcrumb();
+-- 
+2.0

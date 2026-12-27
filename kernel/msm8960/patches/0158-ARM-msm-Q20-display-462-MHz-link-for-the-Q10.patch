@@ -1,0 +1,302 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20 display: 462 MHz video mode link for the Q10 OLED
+
+q20_fb rate=462 selects the Q10.  Steps vsnap, vstop and video take the
+panel over in DSI video mode, and the steps that reset or initialise the
+Q20 LCD are refused.
+---
+--- a/arch/arm/mach-msm/board-q20-display.c
++++ b/arch/arm/mach-msm/board-q20-display.c
+@@ -438,7 +438,14 @@
+ 
+ static int q20_fb_rate = 474;
+ module_param_named(rate, q20_fb_rate, int, 0644);
+-MODULE_PARM_DESC(rate, "DSI bit clock in MHz: 474 or 431");
++MODULE_PARM_DESC(rate, "DSI bit clock in MHz: 474 or 431; 462: the OLED panel of the Q10");
++
++/* 462 names the Q10 (its stock mode: 115.5 MB/s on two lanes) */
++static bool q20_fb_is_q10(void) { return q20_fb_rate == 462; }
++static int q20_fb_mhz(void)
++{
++	return (q20_fb_rate == 431 || q20_fb_rate == 462) ? q20_fb_rate : 474;
++}
+ 
+ static int q20_fb_clkset;
+ module_param_named(clkset, q20_fb_clkset, int, 0644);
+@@ -1157,6 +1164,21 @@
+ 	.ctrl = { 0x5f, 0x00, 0x00, 0x10 },
+ 	.strength = { 0xff, 0x00, 0x06 },
+ 	.pll = { 0x00, 0xd9, 0x71, 0xda, 0x00, 0x40, 0x03, 0x62,
++		 0x01, 0x0f, 0x03, 0x00, 0x00, 0x00, 0x00, 0x02,
++		 0x00, 0x20, 0x00, 0x01 },
++	.clk_pre = 0x1c,
++};
++/*
++ * Q10: not a stock table.  The timings lie between the two stock rows
++ * (interpolated by bit clock); the PLL divider is 462 - 1.
++ */
++static const struct q20_dsi_phy q20_phy_462 = {
++	.regulator = { 0x03, 0x0a, 0x04, 0x00, 0x20 },
++	.timing = { 0x82, 0x1d, 0x14, 0x00, 0x42, 0x4b, 0x18, 0x20,
++		    0x21, 0x03, 0x04, 0xa0 },
++	.ctrl = { 0x5f, 0x00, 0x00, 0x10 },
++	.strength = { 0xff, 0x00, 0x06 },
++	.pll = { 0x00, 0xcd, 0x71, 0xda, 0x00, 0x40, 0x03, 0x62,
+ 		 0x01, 0x0f, 0x03, 0x00, 0x00, 0x00, 0x00, 0x02,
+ 		 0x00, 0x20, 0x00, 0x01 },
+ 	.clk_pre = 0x1c,
+@@ -1172,7 +1194,184 @@
+ 		 0x00, 0x20, 0x00, 0x01 },
+ 	.clk_pre = 0x1b,
+ };
++
++/*
++ * Q10: BB10 drives the panel in DSI video mode (DSI_CTRL 0x137, INTF_SEL
++ * 0x49 at the handoff).  "vsnap" keeps what BB10 programmed; "video" uses it
++ * and falls back to the stock mode's numbers where a register read 0.
++ */
++#define DSI_VIDEO_CTRL		0x00C
++#define DSI_VIDEO_DATA		0x01C
++#define DSI_VIDEO_ACTIVE_H	0x020	/* .. 0x034: active v, total, hsync, vsync h, vsync v */
++#define MDP_VTG			0xE0000
++#define MDP_INT_PRIM_VSYNC	BIT(7)
++#define Q10_HSW			2
++#define Q10_HBP			2
++#define Q10_HFP			148
++#define Q10_VSW			2
++#define Q10_VBP			1
++#define Q10_VFP			13
++#define Q10_HTOT		(Q10_HSW + Q10_HBP + Q20_XRES + Q10_HFP)
++#define Q10_VTOT		(Q10_VSW + Q10_VBP + Q20_YRES + Q10_VFP)
++
++static struct {
++	bool dsi, vtg;		/* the copies are from a running video link */
++	u32 vctrl, vdata, vt[6];
++	u32 tg[15];		/* MDP_VTG + 0 .. 0x38 */
++	struct q20_dsi_phy phy;
++} q10_stock;
++static bool q10_video;
++static void q20_fb_dsi_mdp_mask(bool on);
++
++static void q20_fb_vsnap_bytes(const char *what, const u8 *b, int n)
++{
++	char line[3 * 20 + 1];
++
++	hex_dump_to_buffer(b, n, 32, 1, line, sizeof(line), false);
++	pr_info("vsnap: %s %s\n", what, line);
++}
+ 
++static int q20_fb_step_vsnap(void)
++{
++	struct q20_dsi_phy *p = &q10_stock.phy;
++	u32 rgb = MDP_PIPE(MDP_PIPE_RGB1);
++	int i;
++
++	if (!q20fb.clk_ready || !q20_fb_mdp_bus_on()) {
++		pr_err("vsnap: the clocks are off (step clk first)\n");
++		return -EIO;
++	}
++	q10_stock.vctrl = dsi_r(DSI_VIDEO_CTRL);
++	q10_stock.vdata = dsi_r(DSI_VIDEO_DATA);
++	for (i = 0; i < 6; i++)
++		q10_stock.vt[i] = dsi_r(DSI_VIDEO_ACTIVE_H + 4 * i);
++	for (i = 0; i < 5; i++)
++		p->regulator[i] = dsi_r(DSI_PHY_REG(i));
++	for (i = 0; i < 12; i++)
++		p->timing[i] = dsi_r(DSI_PHY_TIMING(i));
++	for (i = 0; i < 4; i++)
++		p->ctrl[i] = dsi_r(DSI_PHY_CTRL(i));
++	for (i = 0; i < 3; i++)
++		p->strength[i] = dsi_r(DSI_PHY_STRENGTH(i));
++	for (i = 0; i < 20; i++)
++		p->pll[i] = dsi_r(DSI_PLL_CTRL(i));
++	p->clk_pre = dsi_r(DSI_CLKOUT_TIMING) & 0x3f;
++	for (i = 0; i < 15; i++)
++		q10_stock.tg[i] = mdp_r(MDP_VTG + 4 * i);
++	q10_stock.dsi = (dsi_r(DSI_CTRL) & BIT(1)) && q10_stock.vt[2] &&
++			p->timing[0] && p->clk_pre;
++	q10_stock.vtg = q10_stock.tg[1] && q10_stock.tg[2] && q10_stock.tg[4];
++
++	pr_info("vsnap: DSI CTRL 0x%08x STATUS 0x%08x VIDEO_CTRL 0x%08x DATA 0x%08x ACTIVE_H 0x%08x V 0x%08x TOTAL 0x%08x HSYNC 0x%08x VSYNC 0x%08x 0x%08x: %s\n",
++		dsi_r(DSI_CTRL), dsi_r(DSI_STATUS), q10_stock.vctrl, q10_stock.vdata,
++		q10_stock.vt[0], q10_stock.vt[1], q10_stock.vt[2], q10_stock.vt[3],
++		q10_stock.vt[4], q10_stock.vt[5], q10_stock.dsi ? "usable" : "not usable");
++	q20_fb_vsnap_bytes("PHY regulator", p->regulator, 5);
++	q20_fb_vsnap_bytes("PHY timing", p->timing, 12);
++	q20_fb_vsnap_bytes("PHY ctrl", p->ctrl, 4);
++	q20_fb_vsnap_bytes("PHY strength", p->strength, 3);
++	q20_fb_vsnap_bytes("PLL", p->pll, 20);
++	pr_info("vsnap: CLKOUT 0x%x\n", dsi_r(DSI_CLKOUT_TIMING));
++	p->pll[0] = 0;		/* the dsi step sets the enable bit itself, last */
++	for (i = 0; i < 15; i += 5)
++		pr_info("vsnap: VTG +0x%02x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x\n", 4 * i,
++			q10_stock.tg[i], q10_stock.tg[i + 1], q10_stock.tg[i + 2],
++			q10_stock.tg[i + 3], q10_stock.tg[i + 4]);
++	pr_info("vsnap: MDP INTF_SEL 0x%x STATUS 0x%x LM_IN_CFG 0x%x OVP0 CFG 0x%x SIZE 0x%x OPMODE 0x%x DMA_P CFG 0x%08x SIZE 0x%x ADDR 0x%x STRIDE 0x%x\n",
++		mdp_r(MDP_DISP_INTF_SEL), mdp_r(MDP_INTR_STATUS), mdp_r(MDP_LM_IN_CFG),
++		mdp_r(MDP_OVP0_CFG), mdp_r(MDP_OVP0_SIZE), mdp_r(MDP_OVP0_OPMODE),
++		mdp_r(MDP_DMA_P_CFG), mdp_r(MDP_DMA_P_SIZE), mdp_r(MDP_DMA_P_ADDR),
++		mdp_r(MDP_DMA_P_STRIDE));
++	pr_info("vsnap: RGB1 SRC 0x%x DST 0x%x ADDR 0x%x STRIDE 0x%x FORMAT 0x%x UNPACK 0x%x\n",
++		mdp_r(rgb + MDP_PIPE_SRC_SIZE), mdp_r(rgb + MDP_PIPE_DST_SIZE),
++		mdp_r(rgb + MDP_PIPE_SRCP0_ADDR), mdp_r(rgb + MDP_PIPE_SRC_YSTRIDE),
++		mdp_r(rgb + MDP_PIPE_SRC_FORMAT), mdp_r(rgb + MDP_PIPE_SRC_UNPACK));
++	return 0;
++}
++
++/* BB10's timing generator off, before its memory goes away under it */
++static int q20_fb_step_vstop(void)
++{
++	if (!q20fb.clk_ready || !q20_fb_mdp_bus_on())
++		return -EIO;
++	mdp_w(0, MDP_VTG);
++	msleep(40);
++	pr_info("vstop: VTG 0x%x, MDP STATUS 0x%x\n", mdp_r(MDP_VTG),
++		mdp_r(MDP_INTR_STATUS));
++	return 0;
++}
++
++/* After dsi, mdp and a picture: the same pipe, scanned out continuously. */
++static int q20_fb_step_video(void)
++{
++	static const u8 tg_regs[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14 };
++	u32 tg[15] = { 0 }, vt[6], st, vctrl, vdata = 0;
++	int i, vs = 0, un = 0;
++
++	if (!q20_fb_is_q10() || !q20fb.dsi_ready || !q20fb.mdp_ready ||
++	    q20fb.mdp_path) {
++		pr_err("video: needs rate=462, path=0 and the steps dsi and mdp\n");
++		return -EINVAL;
++	}
++	/* mdp4_dsi_video_on() */
++	tg[1] = (Q10_HTOT << 16) | Q10_HSW;
++	tg[2] = Q10_VTOT * Q10_HTOT;
++	tg[3] = Q10_VSW * Q10_HTOT;
++	tg[4] = ((Q10_HTOT - Q10_HFP - 1) << 16) | (Q10_HSW + Q10_HBP);
++	tg[5] = (Q10_VSW + Q10_VBP) * Q10_HTOT;
++	tg[6] = (Q10_VTOT - Q10_VFP) * Q10_HTOT - 1;
++	if (q10_stock.vtg)
++		memcpy(tg, q10_stock.tg, sizeof(tg));
++	tg[11] = 0x800000ff;	/* underflow colour, recovery on */
++	/* mipi_dsi_on() */
++	vt[0] = ((Q10_HSW + Q10_HBP + Q20_XRES) << 16) | (Q10_HSW + Q10_HBP);
++	vt[1] = ((Q10_VSW + Q10_VBP + Q20_YRES) << 16) | (Q10_VSW + Q10_VBP);
++	vt[2] = ((Q10_VTOT - 1) << 16) | (Q10_HTOT - 1);
++	vt[3] = Q10_HSW << 16;
++	vt[4] = 0;
++	vt[5] = Q10_VSW << 16;
++	vctrl = BIT(15) | BIT(12) | (2 << 8) | (3 << 4);	/* burst, RGB888 */
++	if (q10_stock.dsi) {
++		memcpy(vt, q10_stock.vt, sizeof(vt));
++		vctrl = q10_stock.vctrl;
++		vdata = q10_stock.vdata;
++	}
++
++	mdp_w(0, MDP_INTR_ENABLE);
++	q20_fb_dsi_mdp_mask(false);
++	mdp_w(0, MDP_VTG);
++	dsi_w(vctrl, DSI_VIDEO_CTRL);
++	dsi_w(vdata, DSI_VIDEO_DATA);
++	for (i = 0; i < 6; i++)
++		dsi_w(vt[i], DSI_VIDEO_ACTIVE_H + 4 * i);
++	dsi_w(dsi_r(DSI_CTRL) | BIT(1), DSI_CTRL);
++	/* mdp4_display_intf_sel(PRIMARY_INTF_SEL, DSI_VIDEO_INTF) */
++	mdp_w((mdp_r(MDP_DISP_INTF_SEL) & ~0xc3u) | 0x41, MDP_DISP_INTF_SEL);
++	for (i = 0; i < ARRAY_SIZE(tg_regs); i++)
++		mdp_w(tg[tg_regs[i]], MDP_VTG + 4 * tg_regs[i]);
++	mdp_w(tg[11], MDP_VTG + 4 * 11);
++	mdp_w(BIT(2 + MDP_PIPE_RGB1) | BIT(0), MDP_REG_FLUSH);
++	mdp_w(0xffffffff, MDP_INTR_CLEAR);
++	q10_video = true;
++	mdp_w(1, MDP_VTG);
++
++	for (i = 0; i < 500; i++) {
++		st = mdp_r(MDP_INTR_STATUS) & (MDP_INT_PRIM_VSYNC | MDP_INT_PRIM_UNDERRUN);
++		if (st) {
++			mdp_w(st, MDP_INTR_CLEAR);
++			vs += !!(st & MDP_INT_PRIM_VSYNC);
++			un += !!(st & MDP_INT_PRIM_UNDERRUN);
++		}
++		usleep_range(1000, 1100);
++	}
++	pr_info("video: on (DSI %s, VTG %s values): CTRL 0x%08x VIDEO_CTRL 0x%08x INTF_SEL 0x%x, in 0.5 s: vsync %d underrun %d; DSI STATUS 0x%08x FIFO 0x%08x INT 0x%08x ACK_ERR 0x%x\n",
++		q10_stock.dsi ? "BB10's" : "computed", q10_stock.vtg ? "BB10's" : "computed",
++		dsi_r(DSI_CTRL), dsi_r(DSI_VIDEO_CTRL), mdp_r(MDP_DISP_INTF_SEL), vs, un,
++		dsi_r(DSI_STATUS), dsi_r(DSI_FIFO_STATUS), dsi_r(DSI_INT_CTRL),
++		dsi_r(DSI_ACK_ERR_STATUS));
++	return vs ? 0 : -EIO;
++}
++
+ static void q20_fb_dsi_ack_errors(bool log)
+ {
+ 	struct q20_fb_dev *q = &q20fb;
+@@ -1537,7 +1736,9 @@
+ static int q20_fb_step_dsi(void)
+ {
+ 	struct q20_fb_dev *q = &q20fb;
+-	const struct q20_dsi_phy *pd = (q20_fb_rate == 431) ? &q20_phy_431 : &q20_phy_474;
++	const struct q20_dsi_phy *pd = q20_fb_is_q10() ?
++		(q10_stock.dsi ? &q10_stock.phy : &q20_phy_462) :
++		(q20_fb_rate == 431) ? &q20_phy_431 : &q20_phy_474;
+ 	u32 v, ctrl0, fbdiv, cc, i, n;
+ 	int rc;
+ 
+@@ -1670,7 +1871,7 @@
+ 	 * MHz; bit clock = VCO / 2, byte clock = VCO / 16.  PLL_CTRL_10 is the
+ 	 * divider of the output that feeds the pixel and DSI core clocks.
+ 	 */
+-	fbdiv = (q20_fb_rate == 431 ? 431 : 474) * 2 / 2 - 1;
++	fbdiv = q20_fb_mhz() * 2 / 2 - 1;
+ 	dsi_w(fbdiv & 0xff, DSI_PLL_CTRL(1));
+ 	dsi_w((dsi_r(DSI_PLL_CTRL(2)) & ~7u) | ((fbdiv >> 8) & 7), DSI_PLL_CTRL(2));
+ 	dsi_w((dsi_r(DSI_PLL_CTRL(3)) & ~0x3fu) | 26, DSI_PLL_CTRL(3));
+@@ -1687,7 +1888,7 @@
+ 		udelay(100);
+ 	v = dsi_r(DSI_PLL_STATUS);
+ 	pr_info("dsi: PLL %d MHz: CTRL_0..3 0x%02x 0x%02x 0x%02x 0x%02x CTRL_8..10 0x%02x 0x%02x 0x%02x, STATUS 0x%x after %u us: %s\n",
+-		q20_fb_rate == 431 ? 431 : 474, dsi_r(DSI_PLL_CTRL(0)),
++		q20_fb_mhz(), dsi_r(DSI_PLL_CTRL(0)),
+ 		dsi_r(DSI_PLL_CTRL(1)), dsi_r(DSI_PLL_CTRL(2)), dsi_r(DSI_PLL_CTRL(3)),
+ 		dsi_r(DSI_PLL_CTRL(8)), dsi_r(DSI_PLL_CTRL(9)), dsi_r(DSI_PLL_CTRL(10)),
+ 		v, n * 100, (v & 1) ? "locked" : "NOT LOCKED");
+@@ -2205,6 +2406,10 @@
+ 	if (!q->mdp_ready || !q->dsi_ready)
+ 		return -ENODEV;
+ 	q->frames++;
++	if (q10_video) {		/* scanned out all the time */
++		q->frame_ok++;
++		return 0;
++	}
+ 	if (q20_fb_dsi_wait_idle("frame", 60)) {
+ 		q->frame_fail++;
+ 		q->fail_run++;
+@@ -2901,6 +3106,9 @@
+ 	{ "auto",	q20_fb_step_auto },
+ 	{ "noauto",	q20_fb_step_noauto },
+ 	{ "te",		q20_fb_step_te },
++	{ "vsnap",	q20_fb_step_vsnap },
++	{ "vstop",	q20_fb_step_vstop },
++	{ "video",	q20_fb_step_video },
+ };
+ 
+ #define Q20_CHAIN_TAKEOVER	"clk+smmu+dsi+mdp+logo+frame+rddpm+fb"
+@@ -2944,6 +3152,15 @@
+ 			pr_err("unknown step '%.*s' in '%s': nothing run\n", (int)len, p, chain);
+ 			return -EINVAL;
+ 		}
++		/* these send what the Q20's LCD needs; the Q10 has an OLED */
++		if (len && q20_fb_is_q10() &&
++		    ((len == 5 && !strncmp(p, "reset", len)) ||
++		     (len == 10 && !strncmp(p, "panel-init", len)) ||
++		     (len == 8 && !strncmp(p, "sleepout", len)))) {
++			pr_err("step '%.*s' is for the Q20 panel, refused on the Q10: nothing run\n",
++			       (int)len, p);
++			return -EPERM;
++		}
+ 	}
+ 	mutex_lock(&q->lock);
+ 	pr_info("chain: %s\n", chain);
+-- 
+2.0

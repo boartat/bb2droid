@@ -9,7 +9,7 @@
 
 /* Processed sizes on offer (when the preview mode can fill them). */
 static const struct q20_size k_proc[] = {
-    {1280, 960}, {1280, 720}, {1024, 768}, {960, 720}, {960, 540}, {800, 600}, {800, 480}, {720, 480},
+    {1280, 960}, {1280, 720}, {1024, 768}, {960, 720}, {960, 540}, {800, 600}, {800, 480}, {720, 720}, {720, 540}, {720, 480}, {720, 404},
     {640, 480}, {640, 360}, {352, 288}, {320, 240}, {176, 144},
 };
 /* Smaller JPEG sizes on offer (the large ones are computed from the active array). */
@@ -55,8 +55,8 @@ int q20_streams_build(const struct q20_node_info *node, int preview_mode, int st
         return -EINVAL;
     pm = &node->modes[preview_mode];
     sm = &node->modes[still_mode];
-    c->active_w = sm->width;
-    c->active_h = sm->height;
+    c->active_w = node->chip_w > 0 ? node->chip_w : sm->width;
+    c->active_h = node->chip_w > 0 ? node->chip_h : sm->height;
 
     /* Processed: no more than the preview mode's pixels in either direction (a little upscaling of a crop is
      * accepted: 1280x960 from the rear's 1234x926 4:3 part). */
@@ -68,6 +68,8 @@ int q20_streams_build(const struct q20_node_info *node, int preview_mode, int st
 
     /* JPEG: the active array, the largest 4:3 and 16:9 parts of it (multiples of 16 wide), the common ones. */
     add_size(c->jpeg, &c->n_jpeg, c->active_w, c->active_h);
+    if (node->chip_w > 0) /* the screen is square */
+        add_size(c->jpeg, &c->n_jpeg, c->active_h, c->active_h);
     h = c->active_h & ~7;
     w = (h * 4 / 3) & ~15;
     if (w > c->active_w) {

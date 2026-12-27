@@ -409,6 +409,7 @@ SWITCH_OPTIONS = {
     'q20_keys': (('Q20_INPUT',), ()),
     'q20_special': (('Q20_INPUT',), ()),
     'q20_kbd_cycle': (('Q20_INPUT',), ()),
+    'q20_kbd_restart': (('Q20_INPUT',), ()),
     'q20_i2c_hz': (('Q20_INPUT',), ()),
     'q20_touch': (('Q20_INPUT',), ('off',)),
     'q20_tpad': (('Q20_INPUT',), ('off',)),
@@ -585,7 +586,7 @@ def check(blob, opt):
         if w.startswith('q20_fb='):
             _v = w.split('=', 1)[1]
             _steps = ('snap', 'clk', 'smmu', 'smmu-ro', 'dsi', 'mdp', 'mdp-reset', 'bars', 'logo', 'frame', 'rddpm', 'id',
-                      'window', 'reset', 'panel-init', 'sleepout', 'dispon', 'fb', 'auto', 'noauto')
+                      'window', 'reset', 'panel-init', 'sleepout', 'dispon', 'fb', 'auto', 'noauto', 'vsnap', 'vstop', 'video')
             if (_v not in ('off', 'manual', 'takeover', 'reinit', 'takeover,bars', 'reinit,bars')
                     and not (_v and all(x in _steps for x in _v.split('+')))):
                 errs.append('q20_fb must be off, manual, takeover, reinit, takeover,bars, reinit,bars or step names '
@@ -693,9 +694,9 @@ def check(blob, opt):
     # q20_charge=on (patch 0107): the supervisor needs the charger status bits and the battery temperature, and is the
     # only charge controller.
     _chgon = [w.split('=', 1)[1] for w in words if w.startswith('q20_charge=')]
-    if _chgon and _chgon[-1] not in ('on', 'off'):
-        errs.append('q20_charge must be on or off: q20_charge=%s' % _chgon[-1])
-    elif _chgon and _chgon[-1] == 'on':
+    if _chgon and _chgon[-1] not in ('on', 'wait', 'off'):
+        errs.append('q20_charge must be on, wait or off: q20_charge=%s' % _chgon[-1])
+    elif _chgon and _chgon[-1] in ('on', 'wait'):
         if not _batt or _batt[-1][0] != 'on' or 'rt' not in _batt[-1] or 'adc' not in _batt[-1]:
             errs.append('q20_charge=on needs q20_batt=on,rt,adc (the charger status bits and the battery temperature)')
         elif _chg and _chg[-1] != 'leave':
@@ -1456,6 +1457,8 @@ def cmd_selftest(_args):
        and errs_of(b, 'q20_batt=on,rt,adc q20_chg=stock q20_charge=on') and errs_of(b, 'q20_charge=yes')
        and errs_of(b, 'q20_batt=on,rt,adc q20_chg=leave q20_charge=on') == [],
        'q20_charge=on without rt or adc, with q20_chg=stock, a bad value; with q20_chg=leave')
+    ok(errs_of(b, 'q20_batt=on q20_charge=wait') and errs_of(b, 'q20_batt=on,rt,adc q20_charge=wait') == [],
+       'q20_charge=wait has the same needs as on')
     ok(errs_of(b, 'q20_standby=on') and errs_of(b, 'q20_screenoff=on q20_standby=panel,fan')
        and errs_of(b, 'q20_screenoff=on q20_standby=') and errs_of(b, 'q20_screenoff=on q20_standby=on') == [],
        'q20_standby without q20_screenoff=on or with an unknown part')

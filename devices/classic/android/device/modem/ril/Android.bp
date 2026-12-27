@@ -24,3 +24,22 @@ cc_library_shared {
         "-Wno-unused-parameter",
     ],
 }
+
+// The GPS HAL: the modem's location engine, see gps-q20.c. Loaded by android.hardware.gnss@1.0-impl.
+cc_library_shared {
+    name: "gps.classic",
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: [
+        "gps-q20.c",
+        "qmi.c",
+    ],
+    header_libs: ["libhardware_headers"],
+    shared_libs: ["liblog"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-unused-parameter",
+    ],
+}

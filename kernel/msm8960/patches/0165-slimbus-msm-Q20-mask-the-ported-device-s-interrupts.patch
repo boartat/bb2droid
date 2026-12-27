@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] slimbus: msm: Q20: mask the ported device's interrupts
+
+BB10 leaves PGD_INT_EN = 3. The first capture on the Q10 raised bit 1,
+which nothing cleared: the storm guard then disabled the interrupt and
+every later codec access timed out. Mask and clear it like the framer's.
+---
+--- a/drivers/slimbus/slim-msm-ctrl.c
++++ b/drivers/slimbus/slim-msm-ctrl.c
+@@ -1004,6 +1004,10 @@
+ 		u32 fst = readl_relaxed(dev->base + FRM_INT_STAT) & fen;
+ 		u32 ien = readl_relaxed(dev->base + INTF_INT_EN);
+ 		u32 ist = readl_relaxed(dev->base + INTF_INT_STAT) & ien;
++		void __iomem *pen = dev->base + CFG_PORT(PGD_INT_EN, dev->ver);
++		u32 gen = readl_relaxed(pen);
++		u32 gst = readl_relaxed(dev->base +
++					CFG_PORT(PGD_INT_STAT, dev->ver)) & gen;
+ 
+ 		if (other)
+ 			writel_relaxed(other, dev->base + MGR_INT_CLR);
+@@ -1015,11 +1019,20 @@
+ 			writel_relaxed(ien & ~ist, dev->base + INTF_INT_EN);
+ 			writel_relaxed(ist, dev->base + INTF_INT_CLR);
+ 		}
+-		if (other || fst || ist) {
++		/*
++		 * Ported generic device: BB10 leaves its interrupts 0 and 1
++		 * enabled (seen on the Q10: 1 raised by the first capture).
++		 */
++		if (gst) {
++			writel_relaxed(gen & ~gst, pen);
++			writel_relaxed(gst, dev->base +
++				       CFG_PORT(PGD_INT_CLR, dev->ver));
++		}
++		if (other || fst || ist || gst) {
+ 			mb();
+ 			if (printk_ratelimit())
+-				dev_err(dev->dev, "Q20: interrupt not serviced by this driver: manager 0x%08x cleared, framer 0x%08x and interface 0x%08x masked and cleared\n",
+-					other, fst, ist);
++				dev_err(dev->dev, "Q20: interrupt not serviced by this driver: manager 0x%08x cleared, framer 0x%08x, interface 0x%08x and ported device 0x%08x masked and cleared\n",
++					other, fst, ist, gst);
+ 		}
+ 		if ((stat & ~other) || pstat) {
+ 			idle_runs = 0;
+-- 
+2.0

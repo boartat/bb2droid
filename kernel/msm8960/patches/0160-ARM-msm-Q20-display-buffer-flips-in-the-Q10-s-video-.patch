@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20 display: buffer flips in the Q10's video mode
+
+With "video" the panel reads one buffer all the time and a frame kick does
+nothing, so Q20FB_IOC_FLIP never changed the picture.  Program RGB1 for the
+new buffer and wait for the vertical sync at which MDP takes it over.
+---
+--- a/arch/arm/mach-msm/board-q20-display.c
++++ b/arch/arm/mach-msm/board-q20-display.c
+@@ -2388,6 +2388,25 @@
+ }
+ 
+ /*
++ * Video mode: the new buffer address takes effect at the next vertical sync.
++ * Wait for that one, so that the buffer before it is no longer read when the
++ * flip ioctl lets its owner draw into it again.
++ */
++static void q10_video_flip(void)
++{
++	int i;
++
++	mdp_w(MDP_INT_PRIM_VSYNC, MDP_INTR_CLEAR);
++	q20_fb_scan_apply();
++	for (i = 0; i < 40; i++) {
++		if (mdp_r(MDP_INTR_STATUS) & MDP_INT_PRIM_VSYNC)
++			return;
++		usleep_range(500, 1000);
++	}
++	pr_warn_once("video: no vertical sync within 20 ms of a flip\n");
++}
++
++/*
+  * One frame.  With the "ov" path overlay 0 is kicked and feeds DMA_P, which
+  * hands the pixels to the DSI host; mdp4_overlay_dsi_cmd.c waits for "DMA_P
+  * done" in that case, not for "overlay 0 done".  On the device the first
+@@ -2407,6 +2426,8 @@
+ 		return -ENODEV;
+ 	q->frames++;
+ 	if (q10_video) {		/* scanned out all the time */
++		if (q->scan_dirty)
++			q10_video_flip();
+ 		q->frame_ok++;
+ 		return 0;
+ 	}
+-- 
+2.0

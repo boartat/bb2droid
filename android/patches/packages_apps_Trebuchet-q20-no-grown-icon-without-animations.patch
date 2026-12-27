@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Mon, 28 Dec 2026 00:00:00 +0000
+Subject: [PATCH] Launcher: no grown icon when animations are off
+
+With an animator duration scale of 0 the remote app transitions of the
+launcher still prepare a floating copy of the icon. When an app closes
+it appears at the size of the screen, over the home screen that is
+already there, and shrinks. When an app opens, the splash screen shows
+the icon until the app has drawn.
+
+Without animations, do not take part in the transitions, and ask for the
+splash screen without the icon.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Change-Id: I812fc746d59b6e645a3e5560013bccc8c26b8b24
+---
+ .../com/android/launcher3/BaseQuickstepLauncher.java   |  5 ++++-
+ .../android/launcher3/QuickstepTransitionManager.java  | 10 ++++++++--
+ 2 files changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/quickstep/src/com/android/launcher3/BaseQuickstepLauncher.java b/quickstep/src/com/android/launcher3/BaseQuickstepLauncher.java
+index 4ceb195..09a228d 100644
+--- a/quickstep/src/com/android/launcher3/BaseQuickstepLauncher.java
++++ b/quickstep/src/com/android/launcher3/BaseQuickstepLauncher.java
+@@ -508,7 +508,10 @@ public abstract class BaseQuickstepLauncher extends Launcher
+             ActivityOptionsCompat.setLauncherSourceInfo(
+                     activityOptions.options, mLastTouchUpTime);
+         }
+-        activityOptions.options.setSplashscreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_ICON);
++        activityOptions.options.setSplashscreenStyle(
++                mAppTransitionManager.hasControlRemoteAppTransitionPermission()
++                        ? SplashScreen.SPLASH_SCREEN_STYLE_ICON
++                        : SplashScreen.SPLASH_SCREEN_STYLE_EMPTY);
+         addLaunchCookie(item, activityOptions.options);
+         return activityOptions;
+     }
+diff --git a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
+index 3b493bb..f9ff3bf 100644
+--- a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
++++ b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
+@@ -234,8 +234,13 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+     private final Interpolator mOpeningXInterpolator;
+     private final Interpolator mOpeningInterpolator;
+ 
++    // Read once: what is registered must also be unregistered.
++    private final boolean mAnimationsOn;
++
+     public QuickstepTransitionManager(Context context) {
+         mLauncher = Launcher.cast(Launcher.getLauncher(context));
++        mAnimationsOn = Settings.Global.getFloat(mLauncher.getContentResolver(),
++                Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
+         mDragLayer = mLauncher.getDragLayer();
+         mDragLayerAlpha = mDragLayer.getAlphaProperty(ALPHA_INDEX_TRANSITIONS);
+         mHandler = new Handler(Looper.getMainLooper());
+@@ -1490,10 +1495,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+     }
+ 
+     /**
+-     * Returns true if we have permission to control remote app transisions
++     * Returns true if we have permission to control remote app transisions and animations are on:
++     * with a duration scale of 0 all that is left of them is one frame of the grown icon.
+      */
+     public boolean hasControlRemoteAppTransitionPermission() {
+-        return mLauncher.checkSelfPermission(CONTROL_REMOTE_APP_TRANSITION_PERMISSION)
++        return mAnimationsOn && mLauncher.checkSelfPermission(CONTROL_REMOTE_APP_TRANSITION_PERMISSION)
+                 == PackageManager.PERMISSION_GRANTED;
+     }
+ 

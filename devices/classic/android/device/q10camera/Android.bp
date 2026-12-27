@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright The bb2droid Authors
+// The camera app of the square screen. In the system image, because since Android 11 only a
+// preinstalled camera answers other apps' IMAGE_CAPTURE and VIDEO_CAPTURE. Takes the place of Camera2.
+android_app {
+    name: "Q10Camera",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    sdk_version: "32",
+    min_sdk_version: "32",
+    product_specific: true,
+    overrides: ["Camera2"],
+}

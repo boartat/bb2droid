@@ -2775,6 +2775,8 @@ class Sources(Case):
     PHONE_SCRIPTS = SCRIPTS + (
         '../bb10/boot-chooser/boot-chooser.sh', '../bb10/boot-chooser/start.sh',
         '../bb10/boot-chooser/device-install.sh', '../bb10/boot-chooser/device-remove.sh',
+        '../bb10/boot-chooser-q10/boot-chooser.sh', '../bb10/boot-chooser-q10/start.sh',
+        '../bb10/boot-chooser-q10/device-install.sh', '../bb10/boot-chooser-q10/device-remove.sh',
         '../bb10/loader/loader-logs.sh', '../bb10/loader/loader-stage.sh',
         '../tools/hardening/harden.sh', '../tools/register-dump/device-regdump.sh',
         '../tools/screen-timeout/keepon.sh', '../tools/modem-probe/modem-probe.sh')

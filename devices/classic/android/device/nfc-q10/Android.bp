@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright The bb2droid Authors
+// BlackBerry Q10: the NFC HAL, see nfc-q10.c. Loaded by android.hardware.nfc@1.0-impl.
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_library_shared {
+    name: "nfc_nci.classic",
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: ["nfc-q10.c"],
+    header_libs: ["libhardware_headers"],
+    shared_libs: ["liblog"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}

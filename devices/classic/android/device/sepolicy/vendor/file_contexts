@@ -34,6 +34,7 @@
 
 # The key helper and its event reader (q20_keys.te)
 /(vendor|system/vendor)/bin/q20-keys\.sh              u:object_r:q20_keys_exec:s0
+/(vendor|system/vendor)/bin/q20-touchfuzz             u:object_r:q20_keys_exec:s0
 /(vendor|system/vendor)/bin/q20-evread                u:object_r:q20_keys_exec:s0
 /dev/q20-keys\.pid                                    u:object_r:q20_keys_runtime_file:s0
 

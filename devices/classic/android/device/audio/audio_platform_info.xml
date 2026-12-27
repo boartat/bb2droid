@@ -99,8 +99,10 @@
         <device name="SND_DEVICE_OUT_VOICE_HANDSET" alias="handset" />
         <device name="SND_DEVICE_OUT_VOICE_SPEAKER" alias="speaker" />
         <device name="SND_DEVICE_OUT_SPEAKER_REVERSE" alias="speaker" />
-        <device name="SND_DEVICE_OUT_HEADPHONES" alias="speaker" />
-        <device name="SND_DEVICE_OUT_SPEAKER_AND_HEADPHONES" alias="speaker" />
+        <device name="SND_DEVICE_OUT_HEADPHONES" alias="headphones" />
+        <device name="SND_DEVICE_OUT_SPEAKER_AND_HEADPHONES" alias="speaker-and-headphones" />
+        <device name="SND_DEVICE_OUT_VOICE_HEADPHONES" alias="voice-headphones" />
+        <device name="SND_DEVICE_IN_VOICE_HEADSET_MIC" alias="headset-mic" />
         <device name="SND_DEVICE_IN_SPEAKER_MIC" alias="handset-mic" />
         <device name="SND_DEVICE_IN_SPEAKER_MIC_AEC" alias="handset-mic" />
         <device name="SND_DEVICE_IN_SPEAKER_MIC_NS" alias="handset-mic" />

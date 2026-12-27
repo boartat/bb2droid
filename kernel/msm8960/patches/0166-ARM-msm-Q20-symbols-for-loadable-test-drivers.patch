@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20: symbols for loadable test drivers
+
+With CONFIG_MODULES a camera or headset driver under test can be changed
+without a restart of the phone. Export what the port's drivers use.
+---
+--- a/arch/arm/mach-msm/Kconfig
++++ b/arch/arm/mach-msm/Kconfig
+@@ -1619,6 +1619,16 @@
+ 	  torch only: off in q20_android_defconfig.  See
+ 	  arch/arm/mach-msm/board-q20-torch.c.
+ 
++config Q20_MOD_EXPORTS
++	bool "Q20: symbols for loadable test drivers (test aid)"
++	depends on MACH_BB_CLASSIC && ARCH_MSM8960 && MODULES && CMA && VIDEO_V4L2
++	select VIDEOBUF2_CORE
++	select VIDEOBUF2_MEMOPS
++	help
++	  Exports the clock, contiguous memory and standby functions that the
++	  port's drivers use, so that a camera or headset driver under test
++	  can be built as a module and changed without restarting the phone.
++
+ config Q20_CAMERA_PROBE
+ 	bool "Q20: camera power and sensor ID probe (test aid)"
+ 	depends on INITRAMFS_SOURCE="" || INITRAMFS_SOURCE="/src/q20-initramfs-test/initramfs.list"
+--- a/arch/arm/mach-msm/Makefile
++++ b/arch/arm/mach-msm/Makefile
+@@ -361,6 +361,7 @@
+ obj-$(CONFIG_Q20_IDLE) += board-q20-idle.o
+ obj-$(CONFIG_Q20_GSBI8_I2C) += board-q20-gsbi8.o
+ obj-$(CONFIG_Q20_TORCH) += board-q20-torch.o
++obj-$(CONFIG_Q20_MOD_EXPORTS) += board-q20-mod-exports.o
+ obj-$(CONFIG_Q20_CAMERA_PROBE) += board-q20-camera.o
+ obj-$(CONFIG_Q20_CAMERA_CAPTURE) += board-q20-camera-capture.o
+ obj-$(CONFIG_Q20_CPUFREQ_MUX) += board-q20-cpufreq.o
+--- /dev/null	1970-01-01 09:00:00
++++ b/arch/arm/mach-msm/board-q20-mod-exports.c	2026-12-27 16:52:21
+@@ -0,0 +1,29 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Copyright The bb2droid Authors */
++/*
++ * BlackBerry Classic (Q20) and Q10: symbols for the port's loadable test
++ * drivers (CONFIG_Q20_MOD_EXPORTS).  A driver under test is loaded and
++ * removed with insmod and rmmod by root, so that it can be changed without
++ * a restart of the phone.  Nothing here runs.
++ */
++#include <linux/module.h>
++#include <linux/clkdev.h>
++#include <linux/dma-contiguous.h>
++
++#include <mach/clk-provider.h>
++#include <mach/q20_gpu.h>
++#include <mach/q20_standby.h>
++
++#include "clock-local.h"
++
++EXPORT_SYMBOL_GPL(clk_ops_rcg);
++EXPORT_SYMBOL_GPL(clk_ops_branch);
++EXPORT_SYMBOL_GPL(rcg_dummy_freq);
++EXPORT_SYMBOL_GPL(set_rate_mnd);
++EXPORT_SYMBOL_GPL(dma_alloc_from_contiguous_tries);
++#ifdef CONFIG_Q20_STANDBY
++EXPORT_SYMBOL_GPL(q20_sb_camera);
++#endif
++#ifdef CONFIG_Q20_GPU
++EXPORT_SYMBOL_GPL(q20_gpu_pll2_camera);
++#endif
+-- 
+2.0

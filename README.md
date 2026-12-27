@@ -3,6 +3,11 @@
 
 # bb2droid
 
+> **This branch is "Naples", a port to the BlackBerry Q10 (SQN100-3).** It is a fork of
+> [meowingwhitey/bb2droid](https://github.com/meowingwhitey/bb2droid) and not the original project. What works, what was
+> found and where to get the files that cannot be passed on: [docs/q10-port.md](docs/q10-port.md). The text below is the
+> original project's and is about the BlackBerry Classic.
+
 > bb2droid is closer to a proof of concept than a finished product: it tries to run the newest
 > Android that devices based on BlackBerry 10 can carry. All of its code and documentation were
 > written with a large language model (LLM). Where you can, have an AI assistant read the

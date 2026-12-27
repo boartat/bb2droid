@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The bb2droid Authors
+# GPS (gps.classic.so): the modem's channel of the location service
+on post-fs-data
+    chown radio radio /dev/smdcntl2
+    chmod 0660 /dev/smdcntl2

@@ -37,7 +37,8 @@
          193. With 48 px on each side nothing is left for the icon; with 22 px the icon is 42 px, the same share of
          the box as the original has at density 420.
          A value in pixels does not follow androidboot.q20.density: at another density the icon changes size. -->
-    <dimen name="lock_icon_padding">22px</dimen>
+    <!-- At density 256 the box is 114 px, and 29 px keeps the same share. -->
+    <dimen name="lock_icon_padding">29px</dimen>
 
     <!-- The space above the PIN, pattern or password view (keyguard_host_view.xml; the original: 8dp). -->
     <dimen name="keyguard_security_view_top_margin">0dp</dimen>
@@ -58,4 +59,21 @@
     <dimen name="num_pad_entry_row_margin_bottom">6dp</dimen>
     <dimen name="keyguard_eca_top_margin">6dp</dimen>
     <dimen name="keyguard_eca_bottom_margin">6dp</dimen>
+    <!-- Quick settings at density 256 (720x720 = 450 dp) with the three navigation buttons, which take the lower 48 dp:
+         two rows of tiles, the page dots and the row with edit, power and settings end at 396 of 402 dp. With the
+         original 84dp and four rows the last tiles lay under the navigation buttons. Below 60dp the second line of a
+         tile is cut. The originals: 84dp, 24dp; the number of rows is in config.xml. Seen on a Q10. -->
+    <dimen name="qs_tile_height">64dp</dimen>
+    <dimen name="qs_brightness_margin_bottom">12dp</dimen>
+    <!-- The keys of the PIN pad, width to height (the original: 1, squares of 84 dp). At density 256 the screen is
+         450 dp tall and four rows of squares do not fit above the emergency call area. With 1.75 a key is 84 x 48 dp
+         and the pad with its surroundings takes 363 of the 426 dp under the status bar. Computed; not seen on a phone. -->
+    <string name="num_pad_key_ratio" translatable="false">1.75</string>
+    <!-- The clock of the lock screen on a square screen. With the originals (86dp, 150dp, -60dp, 110dp) the second line
+         of the two-line clock lay under the lock icon. The two-line clock is off by default (service q20-lock-clock in
+         init.classic.rc); with these values it also stays above the icon. Seen on a Q10 at density 256. -->
+    <dimen name="clock_text_size">104dp</dimen>
+    <dimen name="large_clock_text_size">112dp</dimen>
+    <dimen name="keyguard_large_clock_top_margin">-112dp</dimen>
+    <dimen name="lock_icon_margin_bottom">76dp</dimen>
 </resources>

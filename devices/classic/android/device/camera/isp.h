@@ -40,6 +40,7 @@ enum q20_packing {
     Q20_RAW10_MIPI,  /* 4 pixels in 5 bytes: 4 high bytes, then the 2 low bits of each (MIPI CSI-2 RAW10) */
     Q20_RAW10_16,    /* one 16-bit little-endian word per pixel, value 0..1023 */
     Q20_RAW10_QCOM,  /* 6 pixels per little-endian 64-bit word, pixel k in bits 10k+9..10k (the VFE's packing) */
+    Q20_UYVY,        /* not raw: a finished picture, bytes Cb Y0 Cr Y1, full range BT.601 (an image processor in front) */
 };
 
 /* One raw frame. */

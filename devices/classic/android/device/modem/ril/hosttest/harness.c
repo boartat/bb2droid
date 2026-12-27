@@ -211,6 +211,20 @@ static void interactive(void)
             req("dtmf_start", RIL_REQUEST_DTMF_START, a, sizeof(char *));
         } else if (strcmp(cmd, "dtmf_stop") == 0) {
             req("dtmf_stop", RIL_REQUEST_DTMF_STOP, NULL, 0);
+        } else if (strcmp(cmd, "power") == 0) {
+            int on = atoi(a);
+            req("power", RIL_REQUEST_RADIO_POWER, &on, sizeof(on));
+        } else if (strcmp(cmd, "state") == 0) {
+            printf("RESP state %d\n", fn->onStateRequest());
+        } else if (strcmp(cmd, "voice_reg") == 0) {
+            req("voice_reg", RIL_REQUEST_VOICE_REGISTRATION_STATE, NULL, 0);
+        } else if (strcmp(cmd, "data") == 0 || strcmp(cmd, "data_list") == 0) {
+            char *setup[7] = { (char *)"16", (char *)"0", (char *)"internet.example", (char *)"", (char *)"",
+                               (char *)"0", (char *)"IPV4V6" };
+            if (strcmp(cmd, "data") == 0)
+                req("setup_data_call", RIL_REQUEST_SETUP_DATA_CALL, setup, sizeof(setup));
+            else
+                req("data_call_list", RIL_REQUEST_DATA_CALL_LIST, NULL, 0);
         } else if (strcmp(cmd, "mute") == 0) {
             req("mute", RIL_REQUEST_GET_MUTE, NULL, 0);
         } else if (strcmp(cmd, "set_mute") == 0) {
@@ -273,6 +287,10 @@ int main(int argc, char **argv)
     req("radio_power", RIL_REQUEST_RADIO_POWER, &on, sizeof(on));
     req("radio_power_off", RIL_REQUEST_RADIO_POWER, &off, sizeof(off));
     printf("STATE_AFTER_POWER_OFF %d\n", fn->onStateRequest());
+    req("radio_power_on_again", RIL_REQUEST_RADIO_POWER, &on, sizeof(on));
+    printf("STATE_AFTER_POWER_ON %d\n", fn->onStateRequest());
+    if (fn->onStateRequest() == RADIO_STATE_ON)
+        sleep(12);                     // the poller reads the network again
     req("baseband", RIL_REQUEST_BASEBAND_VERSION, NULL, 0);
     req("imei", RIL_REQUEST_GET_IMEI, NULL, 0);
     req("identity", RIL_REQUEST_DEVICE_IDENTITY, NULL, 0);

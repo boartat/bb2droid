@@ -181,6 +181,7 @@
 
     <!-- Codec transmit side: nothing selected, one capture channel (the card's own control; it
          takes effect at the next capture stream). -->
+    <ctl name="SLIM_0_RX Channels" value="One" />
     <ctl name="SLIM_0_TX Channels" value="One" />
     <ctl name="SLIM TX1 MUX" value="ZERO" />
     <ctl name="SLIM TX2 MUX" value="ZERO" />
@@ -248,6 +249,51 @@
         <ctl name="DAC1 Switch" value="1" />
         <ctl name="EAR PA Gain" value="POS_2_DB" />
         <ctl name="RX1 Digital Volume" value="64" />
+    </path>
+
+    <!-- Q10 headset jack (module q10_spark): RX1 -> HPHL, RX2 -> HPHR (two
+         channels on the SLIMbus, kernel patch 0168); the headset chip amplifies. -->
+    <path name="headphones">
+        <ctl name="SLIM_0_RX Channels" value="Two" />
+        <ctl name="RX1 MIX1 INP1" value="RX1" />
+        <ctl name="RX2 MIX1 INP1" value="RX2" />
+        <ctl name="HPHL DAC Switch" value="1" />
+        <ctl name="RX1 Digital Volume" value="74" />
+        <ctl name="RX2 Digital Volume" value="74" />
+        <ctl name="HPHL Volume" value="12" />
+        <ctl name="HPHR Volume" value="12" />
+    </path>
+    <!-- A call is one channel: both ears from RX1. -->
+    <path name="voice-headphones">
+        <ctl name="RX1 MIX1 INP1" value="RX1" />
+        <ctl name="RX2 MIX1 INP1" value="RX1" />
+        <ctl name="HPHL DAC Switch" value="1" />
+        <ctl name="RX1 Digital Volume" value="74" />
+        <ctl name="RX2 Digital Volume" value="74" />
+        <ctl name="HPHL Volume" value="12" />
+        <ctl name="HPHR Volume" value="12" />
+    </path>
+    <path name="speaker-and-headphones">
+        <ctl name="RX5 MIX1 INP1" value="RX1" />
+        <ctl name="RX6 DSM MUX" value="DSM_INV" />
+        <ctl name="RX5 Digital Volume" value="74" />
+        <ctl name="LINEOUT2 Volume" value="6" />
+        <ctl name="LINEOUT4 Volume" value="6" />
+        <ctl name="RX1 MIX1 INP1" value="RX1" />
+        <ctl name="RX2 MIX1 INP1" value="RX1" />
+        <ctl name="HPHL DAC Switch" value="1" />
+        <ctl name="RX1 Digital Volume" value="74" />
+        <ctl name="RX2 Digital Volume" value="74" />
+        <ctl name="HPHL Volume" value="12" />
+        <ctl name="HPHR Volume" value="12" />
+    </path>
+    <!-- Headset microphone, biased by the headset chip: AMIC2 -> ADC2 -> DEC5 -> SLIM TX7. -->
+    <path name="headset-mic">
+        <ctl name="SLIM_0_TX Channels" value="One" />
+        <ctl name="DEC5 MUX" value="ADC2" />
+        <ctl name="SLIM TX7 MUX" value="DEC5" />
+        <ctl name="ADC2 Volume" value="2" />
+        <ctl name="DEC5 Volume" value="90" />
     </path>
 
     <!-- Use case of a voice call (CS-Voice front end, PCM device 3): the DSP's voice processing

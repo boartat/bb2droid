@@ -16,10 +16,12 @@
 //     not set addresses on cellular links) and answers with the call's real IP family. Data
 //     requests run one at a time. No profile is written; SET_INITIAL_ATTACH_APN and
 //     SET_DATA_PROFILE are answered with success and change nothing.
-//   - The modem's state stays as BB10 left it: the operating mode is never set (RADIO_POWER on is
-//     answered with success, off is refused with OPERATION_NOT_ALLOWED and the radio stays
-//     reported on), the network selection and the preferred network type are never changed,
-//     nothing is written to the SIM.
+//   - Airplane mode: RADIO_POWER off and on set the modem's operating mode to low power and online
+//     (DMS 0x002E, which the modem forgets at its next start). No other mode is ever asked for. The kernel lets
+//     it through only with q20_modem_allow=mode; refused, off is answered with OPERATION_NOT_ALLOWED
+//     and the radio stays reported on.
+//   - Otherwise the modem's state stays as BB10 left it: the network selection and the preferred
+//     network type are never changed, nothing is written to the SIM.
 //   - QMI client IDs are given back when a start fails and on RIL_REQUEST_SHUTDOWN.
 //   - Data can be held (ro.vendor.q20.ril.data_default, vendor.q20.ril.data; see data_held()): then
 //     SETUP_DATA_CALL fails with a temporary cause and a 60 s retry, and nothing reaches the modem or
@@ -29,7 +31,8 @@
 //     REQUEST_NOT_SUPPORTED and asking for no WMS or VOICE client, unless ro.vendor.q20.ril.sms or
 //     ro.vendor.q20.ril.voice is "on"; the kernel refuses both services unless booted with
 //     q20_modem_allow=wms, voice or wms,voice. BB10's MT message settings (delivery, storage) are
-//     never changed and no message is deleted; emergency numbers are refused (see dial()).
+//     never changed and no message is deleted. Emergency numbers go to the modem like any other: it knows
+//     them itself and places the call as an emergency call (see dial()).
 //   - Its log never carries an identifier: no IMEI, IMSI, ICCID, phone number, SMSC, cell or area
 //     code, no address or part of one (IPv4 only as "set" and the prefix length), no SMS text or
 //     PDU, no number dialled or calling, no DTMF digit.
@@ -92,6 +95,7 @@ static int o_sms, o_voice;    // ro.vendor.q20.ril.sms, ro.vendor.q20.ril.voice 
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static int g_ready;
+static int g_off;             // the modem is in low power (airplane mode): radio reported OFF
 static int g_shutdown;        // RIL_REQUEST_SHUTDOWN received: nothing more is sent
 static int c_dms, c_nas, c_uim, c_wds, c_wda, c_wms, c_voice;
 
@@ -208,6 +212,14 @@ static int plain_word(const uint8_t *v, size_t n)
 // ------------------------------------------------------------------------------------------
 // NAS: registration, operator, signal
 
+static int radio_off(void)
+{
+    pthread_mutex_lock(&g_mu);
+    int off = g_off;
+    pthread_mutex_unlock(&g_mu);
+    return off;
+}
+
 static int rat_of(int radio_if)
 {
     switch (radio_if) {
@@ -227,6 +239,11 @@ static void read_net(struct net *n)
     const uint8_t *v;
     memset(n, 0, sizeof(*n));
     n->reg = n->ps_reg = 4;
+    if (radio_off()) {                 // airplane mode: not registered, not searching
+        n->reg = n->ps_reg = 0;
+        n->valid = 1;
+        return;
+    }
     if (ask(QMI_SVC_NAS, (uint8_t)c_nas, 0x0024, NULL, 0, &m, &err) || err)
         return;
     if (!(v = qmi_tlv(&m, 0x01, &l)) || l < 5 || l < 5u + v[4])
@@ -258,6 +275,8 @@ static void read_sig(struct sig *s)
     uint16_t l;
     const uint8_t *v;
     memset(s, 0, sizeof(*s));
+    if (radio_off())
+        return;
     if (ask(QMI_SVC_NAS, (uint8_t)c_nas, 0x0020, NULL, 0, &m, &err) || err)
         return;
     if (!(v = qmi_tlv(&m, 0x01, &l)) || l < 2)
@@ -836,7 +855,10 @@ static void setup_data_call_locked(char **args, size_t n, RIL_Token t)
 static void setup_data_call(char **args, size_t n, RIL_Token t)
 {
     pthread_mutex_lock(&g_data_mu);
-    setup_data_call_locked(args, n, t);
+    if (radio_off())                   // checked under the lock radio_power() takes: none starts behind it
+        RIL_onRequestComplete(t, RIL_E_RADIO_NOT_AVAILABLE, NULL, 0);
+    else
+        setup_data_call_locked(args, n, t);
     pthread_mutex_unlock(&g_data_mu);
 }
 
@@ -1458,7 +1480,7 @@ struct qcall {
 
 static pthread_mutex_t s_voice_mu = PTHREAD_MUTEX_INITIALIZER;
 static int s_mute;
-static int s_last_end = -1;           // QMI end reason of the last call that ended; -1 none, -2 refused here
+static int s_last_end = -1;           // QMI end reason of the last call that ended; -1 none
 static int s_last_was_up;             // that call had reached conversation
 static uint8_t s_seen[MAX_CALLS][2];  // calls the indications have shown: ID, flags (1 rung, 2 reached conversation)
 static int s_nseen;
@@ -1626,9 +1648,9 @@ static void voice_indication(const struct qmi_msg *m)
         RIL_onUnsolicitedResponse(RIL_UNSOL_CALL_RING, NULL, 0);
 }
 
-// Emergency numbers: refused, nothing sent to the modem (the modem would place any of these as an
-// emergency call whatever the request says). Calling them from Android is a decision the maintainer
-// has not taken yet: until then Android's emergency dial fails here, with a log line. The common GSM ones and Korea's.
+// Emergency numbers, the common GSM ones and Korea's. Passed to the modem, which places them as an
+// emergency call whatever the request says; known here only to leave the caller ID setting out and
+// for the log. Never tried against a real network: no test may call one.
 static int emergency_number(const char *a)
 {
     static const char *const list[] = { "112", "911", "999", "000", "08", "110", "118", "119",
@@ -1651,18 +1673,11 @@ static void dial(const RIL_Dial *d, size_t len, RIL_Token t)
         RIL_onRequestComplete(t, RIL_E_INVALID_ARGUMENTS, NULL, 0);
         return;
     }
-    if (emergency_number(d->address)) {
-        QLOG("dial: an emergency number, refused: emergency calls from Android await the maintainer's decision; "
-             "nothing sent to the modem");
-        pthread_mutex_lock(&s_voice_mu);
-        s_last_end = -2;
-        s_last_was_up = 0;
-        pthread_mutex_unlock(&s_voice_mu);
-        RIL_onRequestComplete(t, RIL_E_GENERIC_FAILURE, NULL, 0);
-        return;
-    }
+    int emergency = emergency_number(d->address);
+    if (emergency)
+        QLOG("dial: an emergency number, passed to the modem");
     qmi_put_tlv(req, sizeof(req), &k, 0x01, d->address, (uint16_t)n);
-    if (d->clir == 1 || d->clir == 2) {                // RIL: 1 invocation, 2 suppression; QMI: 2, 1
+    if (!emergency && (d->clir == 1 || d->clir == 2)) {                // RIL: 1 invocation, 2 suppression; QMI: 2, 1
         clir = d->clir == 1 ? 2 : 1;
         qmi_put_tlv(req, sizeof(req), &k, 0x11, &clir, 1);
     }
@@ -1755,10 +1770,7 @@ static void last_call_fail_cause(RIL_Token t)
     // QMI end reasons 0x19 (released normally) and 0x1D (ended by the client) are normal; a call that
     // had reached conversation and ended otherwise too (the network's clearing cause is not mapped).
     r.cause_code = e == 0x19 || e == 0x1D || (e >= 0 && up) ? CALL_FAIL_NORMAL : CALL_FAIL_ERROR_UNSPECIFIED;
-    if (e == -2)
-        snprintf(vendor, sizeof(vendor), "emergency number refused");
-    else
-        snprintf(vendor, sizeof(vendor), "qmi end reason %d", e);
+    snprintf(vendor, sizeof(vendor), "qmi end reason %d", e);
     r.vendor_cause = vendor;
     RIL_onRequestComplete(t, RIL_E_SUCCESS, &r, sizeof(r));
 }
@@ -1831,7 +1843,7 @@ static void *poller(void *arg)
         struct sig s;
         struct card c;
         pthread_mutex_lock(&g_mu);
-        int stop = g_shutdown;
+        int stop = g_shutdown, off = g_off;
         pthread_mutex_unlock(&g_mu);
         if (stop)
             return NULL;
@@ -1841,6 +1853,10 @@ static void *poller(void *arg)
             read_card(&c);
         int net_changed, sig_changed, card_changed = 0, call_dropped = 0;
         pthread_mutex_lock(&g_mu);
+        if (g_off != off) {            // switched while they were read: keep radio_power()'s
+            n = g_net;
+            s = g_sig;
+        }
         net_changed = net_differs(&n, &g_net);
         sig_changed = memcmp(&s, &g_sig, sizeof(s)) != 0;
         g_net = n;
@@ -1995,6 +2011,19 @@ static int get_clients(void)
     return c_dms > 0 && c_nas > 0 && c_uim > 0 && c_wds > 0 ? 0 : -1;
 }
 
+// The operating mode the modem is in (DMS get operating mode), or -1. BB10 may have left it in
+// airplane mode, and rild may have been started again while Android's was on.
+static int operating_mode(void)
+{
+    struct qmi_msg m;
+    int err = 0;
+    uint16_t l;
+    const uint8_t *v;
+    if (ask(QMI_SVC_DMS, (uint8_t)c_dms, 0x002D, NULL, 0, &m, &err) || err || !(v = qmi_tlv(&m, 0x01, &l)) || l < 1)
+        return -1;
+    return v[0];
+}
+
 static void *starter(void *arg)
 {
     (void)arg;
@@ -2038,6 +2067,13 @@ static void *starter(void *arg)
         pthread_create(&p, NULL, sms_worker, NULL);
         pthread_detach(p);
     }
+    int mode = operating_mode();
+    if (mode > 0) {
+        QLOG("the modem is in operating mode %d: radio off", mode);
+        pthread_mutex_lock(&g_mu);
+        g_off = 1;
+        pthread_mutex_unlock(&g_mu);
+    }
     read_card(&g_card);
     read_net(&g_net);
     read_sig(&g_sig);
@@ -2050,6 +2086,42 @@ static void *starter(void *arg)
     pthread_create(&p, NULL, poller, NULL);
     pthread_detach(p);
     return NULL;
+}
+
+// RIL_REQUEST_RADIO_POWER: online (0) or low power (1), nothing else. Off takes the data call down first.
+// After an error the modem is asked what it is in, so that a radio still on is never reported off.
+static void radio_power(int on, RIL_Token t)
+{
+    pthread_mutex_lock(&g_data_mu);    // a data call being set up finishes first
+    int off = radio_off(), dropped = 0, bad = 0;
+    if (off == on) {                   // a change
+        if (!on)
+            dropped = drop_call_locked();
+        bad = ask_byte(QMI_SVC_DMS, c_dms, 0x002E, 0x01, on ? 0x00 : 0x01) != 0;
+        if (bad) {
+            int mode = operating_mode();
+            if (mode == (on ? 0 : 1))
+                bad = 0;
+        }
+        if (!bad) {
+            pthread_mutex_lock(&g_mu);
+            g_off = !on;
+            memset(&g_net, 0, sizeof(g_net));      // the poller reads them again
+            memset(&g_sig, 0, sizeof(g_sig));
+            g_net.reg = g_net.ps_reg = on ? 2 : 0;
+            g_net.valid = 1;
+            pthread_mutex_unlock(&g_mu);
+        }
+        QLOG("radio power %s: %s", on ? "on" : "off", bad ? "refused, unchanged" : "done");
+    }
+    pthread_mutex_unlock(&g_data_mu);
+    RIL_onRequestComplete(t, !bad ? RIL_E_SUCCESS : on ? RIL_E_GENERIC_FAILURE : RIL_E_OPERATION_NOT_ALLOWED, NULL, 0);
+    if (dropped)
+        reply_call_list(NULL, 1);
+    if (off == on && !bad) {
+        RIL_onUnsolicitedResponse(RIL_UNSOL_RESPONSE_RADIO_STATE_CHANGED, NULL, 0);
+        RIL_onUnsolicitedResponse(RIL_UNSOL_RESPONSE_VOICE_NETWORK_STATE_CHANGED, NULL, 0);
+    }
 }
 
 // RIL_REQUEST_SHUTDOWN (the phone is shutting down): the data call released as DEACTIVATE does, the
@@ -2203,14 +2275,15 @@ static void on_request(int request, void *data, size_t datalen, RIL_Token t)
     }
     switch (request) {
     case RIL_REQUEST_RADIO_POWER: {
-        // The modem's operating mode stays as BB10 left it (no DMS set operating mode). Turning the
-        // radio on is what it already is; turning it off is refused, so telephony does not believe
-        // the radio is off: with airplane mode on, the cellular network stays shown. Airplane mode
-        // would need DMS set operating mode, which waits for the maintainer's decision.
-        int on = datalen >= sizeof(int) && data && ((const int *)data)[0] != 0;
-        if (!on)
-            QLOG("radio power off refused: the modem's operating mode is not changed");
-        RIL_onRequestComplete(t, on ? RIL_E_SUCCESS : RIL_E_OPERATION_NOT_ALLOWED, NULL, 0);
+        if (!data || datalen < sizeof(int)) {
+            RIL_onRequestComplete(t, RIL_E_INVALID_ARGUMENTS, NULL, 0);
+            return;
+        }
+        if (!ready) {
+            RIL_onRequestComplete(t, RIL_E_RADIO_NOT_AVAILABLE, NULL, 0);
+            return;
+        }
+        radio_power(((const int *)data)[0] != 0, t);
         return;
     }
     // Answered without the modem.
@@ -2272,6 +2345,12 @@ static void on_request(int request, void *data, size_t datalen, RIL_Token t)
         break;
     }
     if (!ready) {
+        RIL_onRequestComplete(t, RIL_E_RADIO_NOT_AVAILABLE, NULL, 0);
+        return;
+    }
+    // Airplane mode: nothing that needs the network reaches the modem.
+    if ((request == RIL_REQUEST_DIAL || request == RIL_REQUEST_SEND_SMS ||
+         request == RIL_REQUEST_SEND_SMS_EXPECT_MORE) && radio_off()) {
         RIL_onRequestComplete(t, RIL_E_RADIO_NOT_AVAILABLE, NULL, 0);
         return;
     }
@@ -2454,9 +2533,9 @@ static void on_request(int request, void *data, size_t datalen, RIL_Token t)
 static RIL_RadioState on_state_request(void)
 {
     pthread_mutex_lock(&g_mu);
-    int ready = g_ready;
+    int ready = g_ready, off = g_off;
     pthread_mutex_unlock(&g_mu);
-    return ready ? RADIO_STATE_ON : RADIO_STATE_UNAVAILABLE;
+    return !ready ? RADIO_STATE_UNAVAILABLE : off ? RADIO_STATE_OFF : RADIO_STATE_ON;
 }
 
 static int on_supports(int request)

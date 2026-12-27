@@ -7,12 +7,14 @@ import android.app.Application;
 
 /**
  * The app's process. The manifest marks the app persistent, so the system starts this process at boot and again
- * when it dies; all it does without the settings screen open is keep {@link Indicator} watching.
+ * when it dies; all it does without the settings screen open is keep {@link Indicator} watching and, on a phone
+ * without a kernel light for the screen, {@link Dimmer}.
  */
 public class KeysApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
         Indicator.start(this);
+        Dimmer.start(this);
     }
 }

@@ -340,6 +340,46 @@ static void make_full_line(struct q20_rowsrc *s, int j)
     }
 }
 
+/* Source grid line j of a finished UYVY picture (crop.x is even). */
+static void make_yuv_line(struct q20_rowsrc *s, int j, uint8_t *dst)
+{
+    const uint8_t *p = s->raw.data + (size_t)(s->crop.y + j) * s->raw.stride + 2 * s->crop.x;
+    int x = 0, w = s->sw;
+
+#ifdef Q20_NEON
+    {
+        uint8x8_t half = vdup_n_u8(128);
+        for (; x + 16 <= w; x += 16, p += 32, dst += 48) {
+            uint8x8x4_t v = vld4_u8(p); /* U Y0 V Y1 */
+            int16x8_t u = vreinterpretq_s16_u16(vsubl_u8(v.val[0], half));
+            int16x8_t c = vreinterpretq_s16_u16(vsubl_u8(v.val[2], half));
+            int16x8_t dr = vrshrq_n_s16(vmulq_n_s16(c, 90), 6);
+            int16x8_t dg = vrshrq_n_s16(vmlaq_n_s16(vmulq_n_s16(u, 22), c, 46), 6);
+            int16x8_t db = vrshrq_n_s16(vmulq_n_s16(u, 113), 6);
+            int16x8_t y0 = vreinterpretq_s16_u16(vmovl_u8(v.val[1]));
+            int16x8_t y1 = vreinterpretq_s16_u16(vmovl_u8(v.val[3]));
+            uint8x8x2_t r = vzip_u8(vqmovun_s16(vaddq_s16(y0, dr)), vqmovun_s16(vaddq_s16(y1, dr)));
+            uint8x8x2_t g = vzip_u8(vqmovun_s16(vsubq_s16(y0, dg)), vqmovun_s16(vsubq_s16(y1, dg)));
+            uint8x8x2_t b = vzip_u8(vqmovun_s16(vaddq_s16(y0, db)), vqmovun_s16(vaddq_s16(y1, db)));
+            uint8x16x3_t o;
+            o.val[0] = vcombine_u8(r.val[0], r.val[1]);
+            o.val[1] = vcombine_u8(g.val[0], g.val[1]);
+            o.val[2] = vcombine_u8(b.val[0], b.val[1]);
+            vst3q_u8(dst, o);
+        }
+    }
+#endif
+    for (; x + 2 <= w; x += 2, p += 4) {
+        int u = p[0] - 128, c = p[2] - 128, k;
+        int dr = (c * 90 + 32) >> 6, dg = (u * 22 + c * 46 + 32) >> 6, db = (u * 113 + 32) >> 6;
+        for (k = 1; k < 4; k += 2, dst += 3) {
+            dst[0] = sat8(p[k] + dr);
+            dst[1] = sat8(p[k] - dg);
+            dst[2] = sat8(p[k] + db);
+        }
+    }
+}
+
 /* Saturation around the luma of each pixel, on a source line (fewer pixels than the output when it is upscaled). */
 static void saturate(uint8_t *d, int n, int sat)
 {
@@ -365,14 +405,16 @@ static const uint8_t *get_hrow(struct q20_rowsrc *s, int j, int keep)
         return s->hrow[slot];
     slot = s->hrow_tag[0] == keep ? 1 : 0;
     src = s->hcopy ? s->hrow[slot] : s->srow;
-    if (s->full) {
+    if (s->raw.packing == Q20_UYVY) {
+        make_yuv_line(s, j, src);
+    } else if (s->full) {
         make_full_line(s, j);
         if (s->hcopy)
             memcpy(src, s->srow, (size_t)s->sw * 3);
     } else {
         make_quad_line(s, j, src);
     }
-    if (s->tone->sat_q8 != 256)
+    if (s->tone->sat_q8 != 256 && s->raw.packing != Q20_UYVY)
         saturate(src, s->sw, s->tone->sat_q8);
     if (!s->hcopy) {
         uint8_t *d = s->hrow[slot];
@@ -433,6 +475,8 @@ int q20_rowsrc_new(struct q20_rowsrc **out, const struct q20_raw *raw, const str
      * the rear's binned mode a 960x720 preview comes from 617x463 cells: 4 times less work than the bilinear
      * demosaic, softer). Stills (quality 1): bilinear unless the output is at most half the crop. */
     s->full = quality && (out_w * 2 > c.w + 2 || out_h * 2 > c.h + 2);
+    if (raw->packing == Q20_UYVY)
+        s->full = 1;
     s->sw = s->full ? c.w : c.w / 2;
     s->sh = s->full ? c.h : c.h / 2;
     s->ow = out_w;
@@ -606,6 +650,45 @@ static void write_yuv_pair(const struct q20_image *img, int y, const uint8_t *a,
     }
 }
 
+/* A finished picture shown pixel for pixel in 4:2:0: no way through RGB. */
+static void copy_yuv(const struct q20_raw *raw, int x0, int y0, const struct q20_image *o)
+{
+    int x, y;
+
+    for (y = 0; y < o->height; y++) {
+        const uint8_t *p = raw->data + (size_t)(y0 + y) * raw->stride + 2 * x0, *q = p;
+        uint8_t *d = o->y + (size_t)y * o->ystride;
+        uint8_t *cb = o->cb + (size_t)(y / 2) * o->cstride, *cr = o->cr + (size_t)(y / 2) * o->cstride;
+        x = 0;
+#ifdef Q20_NEON
+        if (y & 1) {
+            for (; x + 32 <= o->width; x += 32, q += 64, d += 32)
+                vst1q_u8(d, vld2q_u8(q).val[1]), vst1q_u8(d + 16, vld2q_u8(q + 32).val[1]);
+        } else if (o->cstep == 2 && (cr == cb + 1 || cb == cr + 1)) {
+            uint8_t *c = cr == cb + 1 ? cb : cr;
+            for (; x + 32 <= o->width; x += 32, q += 64, d += 32, c += 32, cb += 32, cr += 32) {
+                uint8x16x4_t v = vld4q_u8(q);
+                uint8x16x2_t l = {{v.val[1], v.val[3]}}, k;
+                k.val[0] = cr == cb + 1 ? v.val[0] : v.val[2];
+                k.val[1] = cr == cb + 1 ? v.val[2] : v.val[0];
+                vst2q_u8(d, l);
+                vst2q_u8(c, k);
+            }
+        }
+#endif
+        for (; x + 2 <= o->width; x += 2, q += 4, d += 2) {
+            d[0] = q[1];
+            d[1] = q[3];
+            if (!(y & 1)) {
+                *cb = q[0];
+                *cr = q[2];
+                cb += o->cstep;
+                cr += o->cstep;
+            }
+        }
+    }
+}
+
 int q20_isp_render(const struct q20_raw *raw, const struct q20_rect *crop, const struct q20_tone *tone,
                    const struct q20_image *out, int quality)
 {
@@ -623,6 +706,12 @@ int q20_isp_render(const struct q20_raw *raw, const struct q20_rect *crop, const
     } else if (out->data == NULL ||
                out->stride < out->width * (out->kind == Q20_IMG_RGB888 ? 3 : 4)) {
         return -EINVAL;
+    }
+    if (raw->packing == Q20_UYVY && out->kind == Q20_IMG_YUV420 && !(out->width & 1) && crop->w == out->width &&
+        crop->h == out->height && crop->x >= 0 && crop->y >= 0 && (crop->x & ~1) + crop->w <= raw->width &&
+        crop->y + crop->h <= raw->height) {
+        copy_yuv(raw, crop->x & ~1, crop->y, out);
+        return 0;
     }
     rc = q20_rowsrc_new(&src, raw, crop, tone, out->width, out->height, quality);
     if (rc < 0)
@@ -667,6 +756,8 @@ void q20_isp_stats(const struct q20_raw *raw, int black, int white, const struct
     memset(st, 0, sizeof(*st));
     if (raw->data == NULL || qw < 1 || qh < 1)
         return;
+    if (raw->packing == Q20_UYVY)
+        return; /* the image processor does its own exposure, white balance and focus */
     for (j = stepy / 2; j < qh; j += stepy) {
         for (i = stepx / 2; i < qw; i += stepx) {
             int v[3] = {0, 0, 0}, any_clip = 0;

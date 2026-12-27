@@ -490,7 +490,11 @@ It remains under its original licence.
   for this project: the launcher marks its surface opaque under a full scrim on devices
   without window blur too; and
   `android/patches/packages_apps_Trebuchet-q20-square-display-is-portrait.patch`, written
-  for this project: a window with square bounds is not laid out as landscape.
+  for this project: a window with square bounds is not laid out as landscape;
+  `android/patches/packages_apps_Trebuchet-q20-no-grown-icon-without-animations.patch` and
+  `android/patches/packages_apps_Trebuchet-q20-square-display-rotates-home.patch`, written
+  for this project: no transition with a grown icon while animations are off, and a home
+  screen that follows auto-rotate on a square display.
 - **Upstream:** <https://github.com/LineageOS/android_packages_apps_Trebuchet>, branch
   `lineage-19.1` (commit `9b3b6b4040c9f007c11186c9b96efc729ac62df4`).
 - **Licence:** `Apache-2.0`, <https://www.apache.org/licenses/LICENSE-2.0> (`NOTICE`).

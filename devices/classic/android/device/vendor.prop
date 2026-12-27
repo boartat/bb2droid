@@ -24,13 +24,16 @@
 #          Tried on the phone with `wm density` on 2026-12-18: 193 showed four rows of the Settings list and eight
 #          quick-settings tiles where 240 showed two and a half and six.
 #          A 48 dp touch target is 58 px ≈ 5.1 mm, and 14 sp text is 17 px ≈ 1.5 mm: small, the price of the room.
+#   256 → 450x450 dp, the value now. Chosen by the user of the Q10 on 2026-12-27, who asked for larger text and icons:
+#          a 48 dp touch target is 77 px ≈ 6.7 mm, 14 sp text is 22 px ≈ 2 mm. With the status bar and the three
+#          navigation buttons 378 dp of height are left. The launcher grid and the quick settings have values for it.
 # BoardConfig.mk (TARGET_SCREEN_DENSITY) writes the same value to /system/build.prop. init reads /vendor/build.prop
 # later, so the line below is the one that counts (the same mechanism as in "Properties" of gfx-sw.mk).
 # What depends on the value: the launcher grid (overlay/packages/apps/Trebuchet/res/xml/device_profiles.xml) and
 # lock_icon_padding, which is in pixels (overlay/frameworks/base/packages/SystemUI/res/values/dimens.xml).
 # To change at run time: androidboot.q20.density=<value> on the command line → init.classic.rc sets qemu.sf.lcd_density
 # (DisplayMetrics.java getDeviceDensity and SurfaceFlinger.cpp read it before ro.sf.lcd_density).
-ro.sf.lcd_density=193
+ro.sf.lcd_density=256
 
 # No on-screen navigation bar. The physical keys of the top row do back, recents and home. It means
 # the same as config_showNavigationBar=false of the overlay. That overlay is a vendor RRO whose
@@ -77,3 +80,7 @@ wifi.interface=wlan0
 # GetPreferredLinearAllocatorId() picks C2AllocatorBlob, shared memory that does not use ION.
 # 851968 = 1 << ION (16) | 1 << BUFFERQUEUE (18) | 1 << BLOB (19).
 debug.stagefright.c2-poolmask=851968
+
+# Screen recording and every other encoder fed by a Surface: the input surface is made inside mediaserver. With 0
+# (the default) it comes from the OMX service, which this phone does not have, and mediaserver crashed.
+debug.stagefright.c2inputsurface=-1

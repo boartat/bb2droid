@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20 batt: accept the Q10's gauge model
+
+The gauge's own percentage was used only with the Classic's DesignCap.
+Accept a programmed model of 1800-2300 mAh too.  Reads only, as before.
+---
+--- a/arch/arm/mach-msm/board-q20-batt.c
++++ b/arch/arm/mach-msm/board-q20-batt.c
+@@ -654,6 +654,9 @@
+ #define Q20G_BST_VALID(config)	(!!((config) & (Q20G_CONFIG_ETHRM | Q20G_CONFIG_FTHRM)))
+ #define Q20G_DESIGNCAP_BB10	0x1374	/* 2490 mAh: BB10's gauge model for battery ID 346/360 */
+ #define Q20G_DEVNAME_17047	0x00AC
++/* The Q10's battery is smaller: any programmed model of 1800-2300 mAh */
++#define Q20G_DESIGNCAP_OK(c)	((c) == Q20G_DESIGNCAP_BB10 || \
++				 ((c) >= 3600 && (c) <= 4600))
+ 
+ struct q20g_regs {
+ 	u16 status, remcaprep, repsoc, age, temp, vcell;
+@@ -2021,7 +2024,7 @@
+ 			q20g.run_errors = 0;
+ 			q20g.jiffies_ok = jiffies;
+ 			q20g.bb10 = !(r.status & Q20G_STATUS_POR) &&
+-				r.designcap == Q20G_DESIGNCAP_BB10;
++				Q20G_DESIGNCAP_OK(r.designcap);
+ 		}
+ 	}
+ 	/* charger */
+@@ -2518,7 +2521,7 @@
+ 			q20g.ever_ok = q20g.ok;
+ 			q20g.jiffies_ok = jiffies;
+ 			q20g.bb10 = !(r.status & Q20G_STATUS_POR) &&
+-				r.designcap == Q20G_DESIGNCAP_BB10;
++				Q20G_DESIGNCAP_OK(r.designcap);
+ 			pr_info("q20: batt: gauge as found: DevName 0x%04x (%s) Status 0x%04x (POR %d, Bst %d%s) DesignCap 0x%04x FullCAP 0x%04x CONFIG 0x%04x: %s\n",
+ 				r.devname, r.devname == Q20G_DEVNAME_17047 ?
+ 				"MAX17047/MAX17050" : "NOT 0x00AC",
+-- 
+2.0

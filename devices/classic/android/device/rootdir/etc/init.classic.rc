@@ -57,7 +57,7 @@ import /vendor/etc/init/hw/init.classic.dev.rc
 #                                   the classes of the mainline modules
 #   androidboot.q20.anim=1          leave the window, transition and animator scales alone. By
 #                                   default all three are set to 0 after boot
-#   androidboot.q20.density=<dpi>   display density. Default 193 (ro.sf.lcd_density in vendor.prop);
+#   androidboot.q20.density=<dpi>   display density. Default 256 (ro.sf.lcd_density in vendor.prop);
 #                                   overridden through qemu.sf.lcd_density
 #   androidboot.q20.stayon=1|0|keep 1 = after boot set stay_on_while_plugged_in=7 and
 #                                   screen_off_timeout to the maximum and send WAKEUP; 0 = put the
@@ -623,6 +623,41 @@ service q20-anim-off /system/bin/sh -c "cmd settings put global window_animation
 
 on property:sys.boot_completed=1 && property:vendor.q20.anim=0
     start q20-anim-off
+
+# The one-line clock on the lock screen: the square screen has no room for two lines of large digits. Written only
+# while the setting has no value, so that the choice in Settings (two-line clock) stays.
+service q20-lock-clock /system/bin/sh -c "cmd settings get secure lockscreen_use_double_line_clock | grep -qx null && cmd settings put secure lockscreen_use_double_line_clock 0"
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:q20_settings:s0
+
+on property:sys.boot_completed=1
+    start q20-lock-clock
+
+# Gesture navigation as the first choice: swipe up for home, up and hold for the recent apps, from a side for back.
+# Set once per installation (the marker in the settings), so that a later choice in Settings stays.
+service q20-nav-default /system/bin/sh -c "cmd settings get secure q20_navigation_set | grep -qx null && cmd overlay enable-exclusive --user 0 --category com.android.internal.systemui.navbar.gestural && cmd settings put secure q20_navigation_set 1"
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:q20_settings:s0
+
+on property:sys.boot_completed=1 && property:qemu.hw.mainkeys=0
+    start q20-nav-default
+
+# The noise of the Q10's touch panel (hotkeys/q20-touchfuzz.c); does nothing on the Classic.
+service q20-touchfuzz /vendor/bin/q20-touchfuzz set 6
+    disabled
+    oneshot
+    user root
+    group root input
+    seclabel u:r:q20_keys:s0
+
+on property:sys.boot_completed=1
+    start q20-touchfuzz
 
 # Stay awake (default). With no working input device there is no way to wake a screen that has
 # turned off. These are settings, written after boot.

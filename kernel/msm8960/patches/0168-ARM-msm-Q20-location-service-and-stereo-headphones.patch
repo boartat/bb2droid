@@ -1,0 +1,145 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Q10 port <q10-port@localhost>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ARM: msm: Q20: location service and stereo headphones
+
+q20_modem_allow=loc lets a GPS HAL start and stop the modem's location
+engine.  The card gets "SLIM_0_RX Channels" for the Q10's headphones.
+---
+--- a/arch/arm/mach-msm/board-q20-modem.c
++++ b/arch/arm/mach-msm/board-q20-modem.c
+@@ -108,6 +108,11 @@
+  * drops a non-persistent profile at its next start.  The modem's persistent profiles (the one
+  * of the internet APN) can never be named, so they are never changed.
+  *
++ * q20_modem_allow=loc (alone or with the others) adds the three location (LOC) messages a GPS HAL
++ * needs: register events (the event mask 0x01), start a session (session ID 0x01, recurrence 0x10,
++ * accuracy 0x11, intermediate reports 0x12, minimum interval 0x13) and stop it (0x01).  Never: the
++ * engine lock, the server and other settings (kept by the modem), deleting or injecting data.
++ *
+  * With q20_modem= other than off, /dev/mem refuses shared memory, the APCS
+  * IPC page and the A2 BAM (q20_devmem_ok(), called by drivers/char/mem.c),
+  * so a /dev/mem tool and this driver never share a channel.
+@@ -189,6 +194,7 @@
+ #define Q20_QMI_WMS	0x05
+ #define Q20_QMI_VOICE	0x09
+ #define Q20_QMI_UIM	0x0B
++#define Q20_QMI_LOC	0x10
+ #define Q20_QMI_WDA	0x1A
+ 
+ #define Q20_WDS_3GPP	0x00		/* WDS profile type 3GPP */
+@@ -197,6 +203,7 @@
+ #define Q20_MDM_ALLOW_VOICE	(1 << 1)	/* q20_modem_allow=voice */
+ #define Q20_MDM_ALLOW_MODE	(1 << 2)	/* q20_modem_allow=mode */
+ #define Q20_MDM_ALLOW_IMS	(1 << 3)	/* q20_modem_allow=ims */
++#define Q20_MDM_ALLOW_LOC	(1 << 4)	/* q20_modem_allow=loc */
+ 
+ int q20_mdm_mode;		/* Q20_MDM_OFF, _CNTL, _DATA */
+ bool q20_mdm_early;		/* q20_modem=dataearly: the A2 BAM taken over at arch_initcall */
+@@ -234,8 +241,10 @@
+ 			allow |= Q20_MDM_ALLOW_MODE;
+ 		else if (!strcmp(w, "ims"))
+ 			allow |= Q20_MDM_ALLOW_IMS;
++		else if (!strcmp(w, "loc"))
++			allow |= Q20_MDM_ALLOW_LOC;
+ 		else if (strcmp(w, "off")) {
+-			pr_warn("q20_modem_allow=%s ignored: wms, voice, mode and ims, comma-separated, or off\n", w);
++			pr_warn("q20_modem_allow=%s ignored: wms, voice, mode, ims and loc, comma-separated, or off\n", w);
+ 			return 0;
+ 		}
+ 	}
+@@ -456,6 +465,9 @@
+ 	{ Q20_QMI_WDS, 0x0027, Q20_MDM_ALLOW_IMS, "\x01\x8F", "\x01\x8F" },
+ 	{ Q20_QMI_WDS, 0x0028, Q20_MDM_ALLOW_IMS, "\x01\x11\x14\x1F\x22", "\x01" },
+ 	{ Q20_QMI_WDS, 0x0029, Q20_MDM_ALLOW_IMS, "\x01", "\x01" },
++	{ Q20_QMI_LOC, 0x0021, Q20_MDM_ALLOW_LOC, "\x01", "\x01" },
++	{ Q20_QMI_LOC, 0x0022, Q20_MDM_ALLOW_LOC, "\x01\x10\x11\x12\x13", "\x01" },
++	{ Q20_QMI_LOC, 0x0023, Q20_MDM_ALLOW_LOC, "\x01", "\x01" },
+ };
+ 
+ static u16 q20_le16(const u8 *p)
+@@ -669,7 +681,8 @@
+ 		v = q20_mdm_tlv(b, hdr, n, 0x01, &l);
+ 		if (!v || l != 1 || !(memchr("\x01\x02\x03\x0b\x1a", v[0], 5) ||
+ 				      (v[0] == Q20_QMI_WMS && (q20_mdm_allow & Q20_MDM_ALLOW_WMS)) ||
+-				      (v[0] == Q20_QMI_VOICE && (q20_mdm_allow & Q20_MDM_ALLOW_VOICE))))
++				      (v[0] == Q20_QMI_VOICE && (q20_mdm_allow & Q20_MDM_ALLOW_VOICE)) ||
++				      (v[0] == Q20_QMI_LOC && (q20_mdm_allow & Q20_MDM_ALLOW_LOC))))
+ 			return -EPERM;
+ 	}
+ 	spin_lock_irqsave(&ch->rx_lock, flags);
+--- a/sound/soc/msm/q20-classic.c
++++ b/sound/soc/msm/q20-classic.c
+@@ -226,13 +226,17 @@
+ 	return 0;
+ }
+ 
++/* One channel for the speaker and the earpiece; two for the Q10's headphones ("SLIM_0_RX Channels"). */
++#define Q20_SND_RX_CH_MAX	2
++static unsigned int q20_snd_rx_ch = Q20_SND_RX_CH;
++
+ static int q20_snd_rx_fixup(struct snd_soc_pcm_runtime *rtd, struct snd_pcm_hw_params *params)
+ {
+ 	struct snd_interval *rate = hw_param_interval(params, SNDRV_PCM_HW_PARAM_RATE);
+ 	struct snd_interval *channels = hw_param_interval(params, SNDRV_PCM_HW_PARAM_CHANNELS);
+ 
+ 	rate->min = rate->max = 48000;
+-	channels->min = channels->max = Q20_SND_RX_CH;
++	channels->min = channels->max = q20_snd_rx_ch;
+ 	return 0;
+ }
+ 
+@@ -242,16 +246,19 @@
+ 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
+ 	unsigned int rx_ch[SLIM_MAX_RX_PORTS], tx_ch[SLIM_MAX_TX_PORTS];
+ 	unsigned int rx_ch_cnt = 0, tx_ch_cnt = 0;
++	unsigned int n = params_channels(params);
+ 	int rc;
+ 
+ 	if (substream->stream != SNDRV_PCM_STREAM_PLAYBACK)
+ 		return -EINVAL;
+ 	rc = snd_soc_dai_get_channel_map(rtd->codec_dai, &tx_ch_cnt, tx_ch, &rx_ch_cnt, rx_ch);
+-	if (!rc)
+-		rc = snd_soc_dai_set_channel_map(rtd->cpu_dai, 0, 0, Q20_SND_RX_CH, rx_ch);
++	if (!rc && (n < 1 || n > Q20_SND_RX_CH_MAX || n > rx_ch_cnt))
++		rc = -EINVAL;
+ 	if (!rc)
+-		rc = snd_soc_dai_set_channel_map(rtd->codec_dai, 0, 0, Q20_SND_RX_CH, rx_ch);
+-	pr_info("SLIMBUS_0_RX: %u channel(s), SLIMbus channel %u: %d\n", Q20_SND_RX_CH,
++		rc = snd_soc_dai_set_channel_map(rtd->cpu_dai, 0, 0, n, rx_ch);
++	if (!rc)
++		rc = snd_soc_dai_set_channel_map(rtd->codec_dai, 0, 0, n, rx_ch);
++	pr_info("SLIMBUS_0_RX: %u channel(s), SLIMbus channel %u: %d\n", n,
+ 		rx_ch_cnt ? rx_ch[0] : 0, rc);
+ 	return rc;
+ }
+@@ -370,7 +377,27 @@
+ 	return 1;
+ }
+ 
++static int q20_snd_rx_ch_get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
++{
++	ucontrol->value.enumerated.item[0] = q20_snd_rx_ch - 1;
++	return 0;
++}
++
++/* Takes effect when the back end is opened the next time. */
++static int q20_snd_rx_ch_put(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
++{
++	unsigned int item = ucontrol->value.enumerated.item[0];
++
++	if (item >= Q20_SND_RX_CH_MAX)
++		return -EINVAL;
++	if (q20_snd_rx_ch == item + 1)
++		return 0;
++	q20_snd_rx_ch = item + 1;
++	return 1;
++}
++
+ static const struct snd_kcontrol_new q20_snd_controls[] = {
++	SOC_ENUM_EXT("SLIM_0_RX Channels", q20_snd_tx_ch_enum, q20_snd_rx_ch_get, q20_snd_rx_ch_put),
+ 	SOC_ENUM_EXT("SLIM_0_TX Channels", q20_snd_tx_ch_enum, q20_snd_tx_ch_get, q20_snd_tx_ch_put),
+ };
+ 
+-- 
+2.39.0

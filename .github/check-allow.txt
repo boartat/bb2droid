@@ -71,3 +71,12 @@ THIRD-PARTY-NOTICES.md missing-path 1
 # The eMMC research names bb10/emmc-map, the BB10 tool that comes with the next pull request of
 # the internal-storage installation.
 docs/research/emmc.md missing-path 1
+# --- Q10 ----------------------------------------------------------------------------------
+# The camera app's Korean texts; camera, location and NFC sessions are the names of the interfaces.
+devices/classic/android/device/q10camera/res/values/values.xml hangul 3
+devices/classic/android/device/q10camera/src/org/q10/camera/MainActivity.java hangul 273
+devices/classic/android/device/q10camera/src/org/q10/camera/MainActivity.java word:session 9
+devices/classic/android/device/modem/ril/gps-q20.c word:session 3
+devices/classic/android/device/nfc-q10/nfc-q10.c word:session 1
+kernel/msm8960/patches/0168-ARM-msm-Q20-location-service-and-stereo-headphones.patch word:session 2
+devices/classic/android/device/overlay/packages/apps/Trebuchet/res/xml/default_workspace_5x3.xml no-header 1

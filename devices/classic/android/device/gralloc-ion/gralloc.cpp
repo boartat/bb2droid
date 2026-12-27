@@ -251,9 +251,12 @@ static ssize_t q20_size(int width, int height, int format, int* alignedw, int* a
  *       the old camera API copies w * h * 3 / 2 bytes of preview callback.
  *   YV12  Android's definition: Y stride ALIGN(w, 16), chroma stride
  *       ALIGN(y stride / 2, 16), V plane before U.
- * Any GPU, composer, framebuffer or video-encoder usage is refused for them
- * (-EINVAL, as before): the Adreno 225 driver has not been shown to import
- * YUV buffers of this gralloc, so video and display paths stay as they were.
+ * The GPU may read YV12 as a texture: the software video decoders write that
+ * format when their output is a surface (video in web pages and players), and
+ * the Adreno driver's library for native buffers knows it. The handle then
+ * says BUFFER_TYPE_VIDEO, as the msm8960 HAL does for YUV. YV12 needs even
+ * sizes there. All other GPU, framebuffer and video-encoder use of YUV is
+ * refused (-EINVAL).
  * lock_ycbcr() gives the plane layout; the mapper passes it on.
  */
 static_assert(Q20_FMT_YCBCR_420_888 == HAL_PIXEL_FORMAT_YCbCr_420_888, "q20_yuv.h format values");
@@ -263,6 +266,14 @@ static_assert(Q20_FMT_YV12 == HAL_PIXEL_FORMAT_YV12, "q20_yuv.h format values");
 #define Q20_YUV_REFUSED_USAGE (GRALLOC_USAGE_HW_TEXTURE | GRALLOC_USAGE_HW_RENDER | \
                                GRALLOC_USAGE_HW_COMPOSER | GRALLOC_USAGE_HW_FB | \
                                GRALLOC_USAGE_HW_VIDEO_ENCODER)
+
+static bool yuv_usage_ok(int w, int h, int format, int usage)
+{
+    int refused = usage & Q20_YUV_REFUSED_USAGE;
+    if (format == HAL_PIXEL_FORMAT_YV12 && !((w | h) & 1))
+        refused &= ~(GRALLOC_USAGE_HW_TEXTURE | GRALLOC_USAGE_HW_COMPOSER);
+    return !refused;
+}
 
 /*****************************************************************************/
 /* Scan-out buffers                                                          */
@@ -314,9 +325,9 @@ static int gralloc_alloc(alloc_device_t* /*dev*/, int w, int h, int format, int 
     int alignedw = 0, alignedh = 0;
     ssize_t want;
     if (q20_yuv_format(grallocFormat)) {
-        if (usage & Q20_YUV_REFUSED_USAGE) {
-            ALOGE("alloc %dx%d format 0x%x usage 0x%x: YUV buffers only for the CPU "
-                  "(no GPU, composer or encoder use)", w, h, format, usage);
+        if (!yuv_usage_ok(w, h, grallocFormat, usage)) {
+            ALOGE("alloc %dx%d format 0x%x usage 0x%x: this use of a YUV buffer is not "
+                  "supported (the GPU reads only YV12 of even size)", w, h, format, usage);
             return -EINVAL;
         }
         want = (ssize_t)q20_yuv_size(w, h, grallocFormat, &alignedw);
@@ -368,7 +379,8 @@ static int gralloc_alloc(alloc_device_t* /*dev*/, int w, int h, int format, int 
                  GRALLOC_USAGE_HW_RENDER | GRALLOC_USAGE_HW_FB))
         flags |= private_handle_t::PRIV_FLAGS_NON_CPU_WRITER;
 
-    private_handle_t* hnd = new private_handle_t(fd, size, flags, BUFFER_TYPE_UI,
+    private_handle_t* hnd = new private_handle_t(fd, size, flags,
+            q20_yuv_format(grallocFormat) ? BUFFER_TYPE_VIDEO : BUFFER_TYPE_UI,
             grallocFormat, alignedw, alignedh, efd, 0, (int)(uintptr_t)ebase);
     hnd->offset = 0;
     hnd->base = (int)(uintptr_t)base;
@@ -552,6 +564,23 @@ static int gralloc_perform(struct gralloc_module_t const* /*module*/, int operat
             int* stride = va_arg(args, int*);
             if (private_handle_t::validate(hnd) == 0) {
                 *stride = hnd->width;
+                res = 0;
+            }
+        } break;
+        case GRALLOC_MODULE_PERFORM_GET_YUV_PLANE_INFO: {
+            private_handle_t* hnd = va_arg(args, private_handle_t*);
+            struct android_ycbcr* ycbcr = va_arg(args, struct android_ycbcr*);
+            struct q20_yuv_planes planes;
+            if (private_handle_t::validate(hnd) == 0 && ycbcr &&
+                q20_yuv_layout(hnd->format, hnd->width, hnd->height, &planes) >= 0) {
+                uintptr_t base = (uintptr_t)hnd->base;
+                memset(ycbcr, 0, sizeof(*ycbcr));
+                ycbcr->y = (void*)(base + planes.y);
+                ycbcr->cb = (void*)(base + planes.cb);
+                ycbcr->cr = (void*)(base + planes.cr);
+                ycbcr->ystride = planes.ystride;
+                ycbcr->cstride = planes.cstride;
+                ycbcr->chroma_step = planes.step;
                 res = 0;
             }
         } break;

@@ -44,6 +44,7 @@ ROOT = os.path.abspath(os.path.join(DEVICE, '..', '..', '..', '..'))
 NODE = '/sys/class/leds/torch/brightness'
 REAL_NODE = '/sys/devices/platform/q20-torch/leds/torch/brightness'
 VIDEO = '/dev/video%d'
+STILL = '/proc/q20_cam_still'   # Q10: the image processor's own JPEG
 FEATURES = ['android.hardware.camera', 'android.hardware.camera.any', 'android.hardware.camera.autofocus',
             'android.hardware.camera.flash', 'android.hardware.camera.front']
 
@@ -261,7 +262,7 @@ def check_sources(sources):
         raise Refused('Q20_TORCH_NODE must be %s' % NODE)
     for name, source in sources.items():
         for literal in re.findall(r'"([^"\n]*)"', strip_c_comments(source)):
-            if re.match(r'/(sys|dev|proc|data|vendor|system)\b', literal) and literal not in (NODE, VIDEO):
+            if re.match(r'/(sys|dev|proc|data|vendor|system)\b', literal) and literal not in (NODE, VIDEO, STILL):
                 raise Refused('%s names the path %s; the HAL opens the torch node and /dev/videoN only' % (name, literal))
         if re.search(r'\b(limit_s|q20_torch_proc|q20_cam_frame)\b', strip_c_comments(source)):
             raise Refused('%s touches limit_s or a /proc test node, which stay root\'s' % name)

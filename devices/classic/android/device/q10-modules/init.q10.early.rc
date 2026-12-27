@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The bb2droid Authors
+# Q10: headset jack modules before zygote; the script has a guard against a start loop
+on post-fs-data
+    exec - root root -- /vendor/bin/sh /vendor/bin/q10-early.sh
+
+# the start went well: allow them next time too
+on property:sys.boot_completed=1
+    rm /data/vendor/q10/trying-early

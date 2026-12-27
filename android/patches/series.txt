@@ -135,6 +135,13 @@ recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-
 # (overlay/packages/apps/Trebuchet/res/xml/device_profiles.xml) is sized for the result. No
 # upstream commit; written for this project.
 recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-square-display-is-portrait.patch | Launcher: a square display is not landscape
+# With animations off the launcher still showed a copy of the icon at the size of the screen
+# when an app closed, and asked for the splash screen with the icon when one opened.
+# No upstream commit; written for this project. Seen and checked on a Q10.
+recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-no-grown-icon-without-animations.patch | Launcher: no grown icon when animations are off
+# The home screen follows auto-rotate by default on a square display, where its layout is the
+# same in every rotation. No upstream commit; written for this project.
+recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-square-display-rotates-home.patch | Launcher: let the home screen rotate on a square display
 
 # Keyboard and trackpad in the system's own screens. The trackpad moves key focus; Android 12's
 # Settings kept its large header expanded over the rows that focus scrolled to and drew no mark

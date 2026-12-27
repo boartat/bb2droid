@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The bb2droid Authors
+# Q10: driver modules (camera), once Android is up; the script has a guard against a start loop
+service q10-modules /vendor/bin/sh /vendor/bin/q10-modules.sh
+    class late_start
+    user root
+    group root
+    disabled
+    oneshot
+    seclabel u:r:shell:s0
+
+on property:sys.boot_completed=1
+    start q10-modules

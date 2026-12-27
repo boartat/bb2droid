@@ -1422,7 +1422,7 @@ class FirmwareImport(unittest.TestCase):
                 self.assertIn(why % root, kmsg, shell)
 
     def test_the_lists_of_the_device_tree(self):
-        """wifi/q20-firmware.txt: one known file per slot, the same hashes as the lists of the files a development
+        """wifi/q20-firmware.txt: the known files per slot, the same hashes as the lists of the files a development
         image may carry (wifi/proprietary-files-wifi.txt; for the GPU microcode graphics/proprietary-files-graphics.txt,
         and kernel/msm8960/gpu-fw.sha256 does not list it: it is never built into the kernel)."""
         with open(os.path.join(DEVICE, 'wifi', 'q20-firmware.txt'), encoding='utf-8') as source:
@@ -1433,11 +1433,17 @@ class FirmwareImport(unittest.TestCase):
             with open(path, encoding='utf-8') as source:
                 image.update(line.strip().split('|') for line in source if '|' in line and not line.startswith('#'))
         self.assertEqual(sorted(set(slot for slot, _, _ in pins)), sorted(SLOTS))
+        known = {}
         for slot, digest, size in pins:
             self.assertRegex(digest, r'\A[0-9a-f]{64}\Z')
             self.assertRegex(size, r'\A[1-9][0-9]{0,6}\Z')
             listed = 'etc/firmware/a225p5_pm4.fw' if slot == 'gpu-pm4p5' else 'vendor/' + IMAGE_COPY[slot]
-            self.assertEqual(image[listed], digest, slot)
+            known.setdefault(slot, []).append(digest)
+            if len(known[slot]) == 1:
+                self.assertEqual(image[listed], digest, slot)
+        # The Q10 has a Wi-Fi calibration of its own, after the Classic's; every other slot has one known file.
+        self.assertEqual({slot: len(digests) for slot, digests in known.items()},
+                         {slot: 2 if slot == 'wifi-cal' else 1 for slot in SLOTS})
         with open(os.path.join(ROOT, 'kernel', 'msm8960', 'gpu-fw.sha256'), encoding='utf-8') as source:
             built_in = source.read()
         self.assertIn('  a225_pm4.fw\n', built_in)
@@ -3702,6 +3708,23 @@ class Lights(unittest.TestCase):
         self.assertEqual(application.find('receiver').get(ns + 'permission'), 'android.permission.STATUS_BAR_SERVICE')
         self.assertIn('certificate: "platform"', self.text('keysapp', 'Android.bp'))
         self.assertIn('Indicator.start(this);', self.text('keysapp', 'src', 'org', 'q20', 'keys', 'KeysApp.java'))
+        # Brightness by a colour matrix, only where the kernel has no light for the screen, and never fully black.
+        # A held finger: the noise of the Q10's panel is told to the kernel; the statistics never print a position.
+        fuzz = self.text('hotkeys', 'q20-touchfuzz.c')
+        self.assertIn('info.maximum != Q10_MAX', fuzz)
+        self.assertRegex(self.text('sepolicy', 'vendor', 'file_contexts'), r'bin/q20-touchfuzz +u:object_r:q20_keys_exec:s0')
+        rc = self.text('rootdir', 'etc', 'init.classic.rc')
+        self.assertIn('service q20-touchfuzz /vendor/bin/q20-touchfuzz set 6\n', rc)
+        self.assertIn('settings get secure q20_navigation_set | grep -qx null', rc)
+        # Video decoders write YV12 for the GPU; no other use of YUV by hardware is let through.
+        gralloc = self.text('gralloc-ion', 'gralloc.cpp')
+        self.assertIn('refused &= ~(GRALLOC_USAGE_HW_TEXTURE | GRALLOC_USAGE_HW_COMPOSER);', gralloc)
+        self.assertIn('q20_yuv_format(grallocFormat) ? BUFFER_TYPE_VIDEO : BUFFER_TYPE_UI', gralloc)
+        self.assertIn('Dimmer.start(this);', self.text('keysapp', 'src', 'org', 'q20', 'keys', 'KeysApp.java'))
+        dimmer = self.text('keysapp', 'src', 'org', 'q20', 'keys', 'Dimmer.java')
+        self.assertIn('new File("/sys/class/leds/lcd-backlight/brightness")', dimmer)
+        self.assertIn('sInstance != null || KERNEL_LIGHT.exists()', dimmer)
+        self.assertGreater(float(re.search(r'LOWEST = ([0-9.]+)f;', dimmer).group(1)), 0)
         code = self.text('keysapp', 'src', 'org', 'q20', 'keys', 'Indicator.java')
         # The public API only: the app-ops watch for the two operations and a request to LightsManager for the
         # light of the type the HAL reports as its number 8. No file of the LED, no hidden call.
@@ -3882,6 +3905,10 @@ class FillRate(unittest.TestCase):
                 ('packages/apps/Trebuchet', ['quickstep/src/com/android/launcher3/statehandlers/DepthController.java']),
             'packages_apps_Trebuchet-q20-square-display-is-portrait.patch':
                 ('packages/apps/Trebuchet', ['src/com/android/launcher3/util/WindowBounds.java']),
+            'packages_apps_Trebuchet-q20-no-grown-icon-without-animations.patch':
+                ('packages/apps/Trebuchet', ['quickstep/src/com/android/launcher3/BaseQuickstepLauncher.java', 'quickstep/src/com/android/launcher3/QuickstepTransitionManager.java']),
+            'packages_apps_Trebuchet-q20-square-display-rotates-home.patch':
+                ('packages/apps/Trebuchet', ['src/com/android/launcher3/states/RotationHelper.java']),
             'system_vold-q20-fde-password-check-holds.patch': ('system/vold', ['cryptfs.cpp']),
         }
         for name, (project, files) in expected.items():
@@ -4093,13 +4120,12 @@ class SquareScreen(unittest.TestCase):
 
     def test_one_density_below_the_tablet_layouts(self):
         density = self.density()
-        self.assertEqual(density, 193)
+        self.assertEqual(density, 256)
         # The build writes TARGET_SCREEN_DENSITY to /system/build.prop; vendor.prop is read after it.
         self.assertEqual(re.findall(r'^TARGET_SCREEN_DENSITY\s*:=\s*(\d+)\s*$', self.text('BoardConfig.mk'), re.M),
                          [str(density)])
         # From sw600dp on, the framework and the apps take their tablet layouts.
         self.assertLess(self.PIXELS * 160 / density, 600)
-        self.assertGreaterEqual(self.PIXELS * 160 / (density - 1), 600, 'not the largest screen below sw600dp')
         # No file of the tree sets the density a second time.
         for name in sorted(os.listdir(DEVICE)):
             if name.endswith('.prop') and name != 'vendor.prop':
@@ -4109,10 +4135,10 @@ class SquareScreen(unittest.TestCase):
 
     def test_resources_of_the_next_bucket_up(self):
         device = self.text('device.mk')
-        self.assertEqual(re.findall(r'^PRODUCT_AAPT_PREF_CONFIG\s*:=\s*(.*)$', device, re.M), ['hdpi'])
-        self.assertEqual(re.findall(r'^PRODUCT_AAPT_PREBUILT_DPI\s*:=\s*(.*)$', device, re.M), ['hdpi xhdpi'])
+        self.assertEqual(re.findall(r'^PRODUCT_AAPT_PREF_CONFIG\s*:=\s*(.*)$', device, re.M), ['xhdpi'])
+        self.assertEqual(re.findall(r'^PRODUCT_AAPT_PREBUILT_DPI\s*:=\s*(.*)$', device, re.M), ['xhdpi hdpi'])
         buckets = {'mdpi': 160, 'hdpi': 240, 'xhdpi': 320}
-        self.assertEqual(min((value, name) for name, value in buckets.items() if value >= self.density())[1], 'hdpi')
+        self.assertEqual(min((value, name) for name, value in buckets.items() if value >= self.density())[1], 'xhdpi')
 
     def test_launcher_grid_is_the_nearest_default(self):
         density = self.density()
@@ -4126,8 +4152,9 @@ class SquareScreen(unittest.TestCase):
                            + (float(option.get(self.NS + 'minHeightDps')) - height) ** 2) ** 0.5
                     options.append((far, grid.get(self.NS + 'name'), option.get(self.NS + 'name')))
         options.sort()
-        self.assertEqual(options[0][1:], ('5_by_4', 'Q20 Square'))
-        self.assertLess(options[0][0], 1, 'the display-option is not at the size of the screen')
+        self.assertEqual(options[0][1:], ('5_by_3', 'Q10 Square Large'))
+        # The option leaves out the 48 dp of the three navigation buttons.
+        self.assertLess(options[0][0], 49, 'the display-option is not at the size of the screen')
         # InvariantDeviceProfile weights by distance ** -5: the next entry must be far enough to count for nothing.
         self.assertGreater(options[1][0], 100)
 
@@ -4137,19 +4164,20 @@ class SquareScreen(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         # A phone that stored the earlier grid's name must not find it again (the head of device_profiles.xml).
         self.assertNotIn('4_by_4', names)
+        self.assertNotIn('5_by_4', names)
         files = [grid.get(self.NS + 'dbFile') for grid in grids]
         self.assertEqual(len(files), len(set(files)), 'two grids that share a database file')
-        grid = grids[names.index('5_by_4')]
+        grid = grids[names.index('5_by_3')]
         columns, rows = int(grid.get(self.NS + 'numColumns')), int(grid.get(self.NS + 'numRows'))
-        self.assertEqual((columns, rows, int(grid.get(self.NS + 'numHotseatIcons'))), (5, 4, 5))
+        self.assertEqual((columns, rows, int(grid.get(self.NS + 'numHotseatIcons'))), (5, 3, 5))
         self.assertIsNone(grid.get(self.NS + 'numAllAppsColumns'), 'All apps no longer follows the workspace columns')
         # The default layout is the overlay's own file, and nothing in it lies outside the grid.
         layout = grid.get(self.NS + 'defaultLayoutId')
-        self.assertEqual(layout, '@xml/default_workspace_5x4')
+        self.assertEqual(layout, '@xml/default_workspace_5x3')
         import xml.etree.ElementTree as ElementTree
         prefix = '{http://schemas.android.com/apk/res-auto/com.android.launcher3}'
-        items = list(ElementTree.parse(os.path.join(self.LAUNCHER, 'default_workspace_5x4.xml')).getroot())
-        self.assertGreater(len(items), 8)
+        items = list(ElementTree.parse(os.path.join(self.LAUNCHER, 'default_workspace_5x3.xml')).getroot())
+        self.assertGreater(len(items), 5)
         for item in items:
             x, y = int(item.get(prefix + 'x')), int(item.get(prefix + 'y'))
             if item.get(prefix + 'container') == '-101':
@@ -4158,6 +4186,29 @@ class SquareScreen(unittest.TestCase):
                 continue
             self.assertLessEqual(x + int(item.get(prefix + 'spanX', '1')), columns, item.attrib)
             self.assertLessEqual(max(y, 0) + int(item.get(prefix + 'spanY', '1')), rows, item.attrib)   # -1: last row
+
+    def test_clock_widget_and_name(self):
+        def read(*parts):
+            with open(os.path.join(DEVICE, *parts), encoding='utf-8') as source:
+                return source.read()
+        layout = read('overlay', 'packages', 'apps', 'Trebuchet', 'res', 'xml', 'default_workspace_5x3.xml')
+        self.assertIn('launcher:packageName="org.naples.clock"', layout)
+        self.assertIn('launcher:className="org.naples.clock.ClockWidget"', layout)
+        self.assertIn('android:name=".ClockWidget"', read('naplesclock', 'AndroidManifest.xml'))
+        self.assertRegex(read('device.mk'), r'(?m)^    NaplesClock$')
+        # The lock screen's clock: same size and colour; no shadow. The two layouts differ in colours only.
+        dark, light = (read('naplesclock', 'res', 'layout', name) for name in ('clock.xml', 'clock_light.xml'))
+        size = overlay_values(DEVICE)[('dimen', 'clock_text_size')][0][1]
+        for text in (dark, light):
+            self.assertIn('android:textSize="%s"' % size, text)
+            self.assertNotIn('android:shadow', text)
+            self.assertNotRegex(text.replace('#ffffffff', ''), '"#')
+        self.assertIn('@android:color/system_accent1_100', dark)
+        def plain(text):
+            return re.sub(r'"(@android:color/\w+|#ffffffff)"', '', re.sub(r'(?s)<!--.*?-->', '', text)).split()
+        self.assertEqual(plain(dark), plain(light))
+        product = read('lineage_classic.mk')
+        self.assertLess(product.index('TARGET_UNOFFICIAL_BUILD_ID := Naples'), product.index('inherit-product'))
 
     def test_launcher_patch(self):
         with open(os.path.join(ANDROID, 'patches', self.PATCH), encoding='utf-8') as source:
@@ -4176,7 +4227,7 @@ class SquareScreen(unittest.TestCase):
     def test_lock_screen_values(self):
         values = overlay_values(DEVICE)
         where = os.path.join('overlay', 'frameworks', 'base', 'packages', 'SystemUI', 'res', 'values', 'dimens.xml')
-        expected = {'lock_icon_padding': '22px', 'keyguard_security_view_top_margin': '0dp',
+        expected = {'lock_icon_padding': '29px', 'keyguard_security_view_top_margin': '0dp',
                     'keyguard_password_height': '40dp', 'num_pad_entry_row_margin_bottom': '6dp',
                     'keyguard_eca_top_margin': '6dp', 'keyguard_eca_bottom_margin': '6dp'}
         for name, value in expected.items():
@@ -4184,14 +4235,15 @@ class SquareScreen(unittest.TestCase):
         # The lock icon's box is 2 x 36 dp at the display's density (LockIconViewController); the padding, in
         # pixels, must leave an icon inside it.
         box = 2 * int(self.density() / 160 * 36)
-        self.assertGreaterEqual(box - 2 * 22, box * 0.4)
+        self.assertGreaterEqual(box - 2 * 29, box * 0.4)
         # Names of the later Android the values were taken from, which 12L does not have.
         for name in ('keyguard_security_container_padding_top', 'keyguard_security_view_bottom_margin'):
             self.assertNotIn(('dimen', name), values)
         # The PIN pad in dp, bottom to top: the emergency call area between its margins, the pad's bottom margin,
         # four rows of keys with three gaps, the PIN box with its gap (keyguard_pin_view.xml).
+        self.assertEqual(values.get(('string', 'num_pad_key_ratio')), [(where, '1.75')])
         gap = 6
-        used = (6 + 87 + 6) + 8 + (4 * 84 + 3 * gap) + (40 + gap)
+        used = (6 + 87 + 6) + 8 + (4 * 84 / 1.75 + 3 * gap) + (40 + gap)
         self.assertLessEqual(used + 48, int(self.PIXELS * 160 / self.density()) - 24, 'no room for the message line')
 
 
