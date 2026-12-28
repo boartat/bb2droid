@@ -28,7 +28,8 @@ the phone: back up first.** The Windows starter was never run on Windows.
 | Battery level, charging | Works |
 | Calls, SMS, mobile data | Radio starts, not tried with a SIM |
 | NFC | Works for reading, tried with one card. Writing a tag and card payment not tried |
-| GPS, headset jack | Start, not tried in real use |
+| Headset jack | Works: stereo sound and the headset's microphone. The button on the cable was not checked |
+| GPS | Starts, no position seen so far |
 | VoLTE | Missing |
 | Deep sleep | Missing: standby uses more battery |
 | SELinux | Permissive: it records and does not block |
