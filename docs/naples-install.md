@@ -11,7 +11,7 @@ Naples adds Android 12L (LineageOS 19.1) to a BlackBerry Q10. BB10 is not erased
 > - This is an early version, tried on one phone. Neither LineageOS nor BlackBerry made or approved it.
 > - **Do not rely on it for emergency calls.** Calls, SMS and mobile data were never tried with a SIM card.
 > - Its security is weak (SELinux only logs, it does not block). Keep no banking apps or important data on it.
-> - You install it at your own risk.
+> - You install it at your own risk. Read the [disclaimer](#disclaimer) first.
 
 ## What you need
 
@@ -80,3 +80,21 @@ If that does not help, read the log file named at the end of the window and open
 - **Update:** download the new zip and repeat step 3. Your apps and files in Android are kept.
 - **Remove:** in a terminal, in the unzipped folder, run `python3 installer/bb2droid uninstall`. Android and its files are
   erased, BB10 stays, and the phone stays rooted.
+
+## Disclaimer
+
+- **No warranty:** Naples is free and provided "as is". Nobody promises that it works, is safe or fits a purpose.
+- **Limit of liability:** as far as the law allows, the authors and contributors are not liable for a broken phone, lost
+  data, network charges or any other damage from installing or using it. You decide to install it, at your own risk.
+- **Emergency calls:** they were never tested. If you may need one, carry another phone.
+- **Data:** back up what matters first. Rooting may erase the phone.
+- **Security:** a rooted phone with this system is less secure than the original. It is not advised for banking,
+  authentication or work.
+- **Warranty and rules:** rooting and installing may end the support of the maker or the carrier. Following the law where
+  you live and your carrier's terms is up to you.
+- **Tools and files of others:** AutoRoot and the graphics driver are not made by this project and have their own terms.
+- **Unofficial:** not connected with or approved by LineageOS, BlackBerry, Google or Qualcomm. Trademarks belong to their
+  owners.
+
+The exact terms of the source code are in each file's licence ([Apache-2.0](../LICENSE), GPL-2.0 and others, see
+[NOTICE](../NOTICE)). Where this text and a licence differ, the licence counts.

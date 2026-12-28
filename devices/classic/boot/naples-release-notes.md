@@ -1,36 +1,52 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright The bb2droid Authors -->
-# Naples 0.1: Android 12L for the BlackBerry Q10
+# Naples 0.2.0: Android 12L for the BlackBerry Q10 (unofficial)
 
-An unofficial LineageOS 19.1 build for the BlackBerry Q10 (SQN100-3, BB10 10.3.3.3216), ported from
-[bb2droid](https://github.com/meowingwhitey/bb2droid). Early test version, tried on one phone.
-Neither LineageOS nor BlackBerry made or approved it.
+**[한국어 설치 설명서](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.ko.md)** · **[Installation guide](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.md)**
 
-**Do not rely on it for emergency calls.** Calls, SMS and mobile data have never been tried with a SIM card.
+LineageOS 19.1 for the BlackBerry Q10 (SQN100-3, BB10 10.3.3.3216), next to BB10 on the internal storage. An early
+version, tried on **one phone**.
 
-## Before you install
+**Do not rely on it for emergency calls.** Calls, SMS and mobile data were never tried with a SIM card.
 
-- Everything on the microSD card is erased. BB10 on the internal storage stays.
-- The phone must be rooted with AutoRoot.
-- Other models and other BB10 versions are not supported.
+## Install
 
-## Works
+You need a Q10 rooted with AutoRoot, about 9 GB free on the phone, and a Mac or a Windows computer. No SD card. Unzip all
+of `Naples-0.2.0-Q10.zip`, connect and unlock the phone, open `Install Naples` and follow the window. **Rooting may erase
+the phone: back up first.** The Windows starter was never run on Windows.
 
-Display, GPU, touch, keyboard, speaker, microphone, Wi-Fi, Bluetooth, both cameras, sensors, vibration, LED,
-battery level, charging, screen recording.
+## State of the hardware
 
-## Starts, not proven
+| Part | State |
+|---|---|
+| Display, GPU, two cores, touch | Works |
+| Keyboard, keyboard light, all side keys | Works |
+| Speaker, earpiece, microphone | Works |
+| Wi-Fi, Bluetooth | Works |
+| Rear and front camera, photo and video | Works |
+| Sensors, vibration, LED | Works |
+| Battery level, charging | Works |
+| Calls, SMS, mobile data | Radio starts, not tried with a SIM |
+| NFC, GPS, headset jack | Start, not tried in real use |
+| VoLTE | Missing |
+| Deep sleep | Missing: standby uses more battery |
+| SELinux | Permissive: it records and does not block |
 
-NFC, GPS, headset, modem.
+## Based on
 
-## Missing
+- [LineageOS](https://lineageos.org) 19.1
+- [bb2droid](https://github.com/meowingwhitey/bb2droid) by meowingwhitey, for the BlackBerry Classic
+- The installation on the internal storage from [giannoccarol's fork](https://github.com/giannoccarol/bb2droid)
 
-- VoLTE.
-- SELinux runs in permissive mode, and the images are signed with the public Android test keys. Anyone can make an
-  app that this system trusts as its own. Do not keep anything important on it.
-- Temperature calibration: every phone has its own values. Without them the kernel uses estimates.
+What is new for the Q10: https://github.com/boartat/bb2droid/blob/naples-q10/docs/q10-port.md. The work was done with a lot of help from an AI coding assistant.
 
-## Not included, on purpose
+## Not in the download
 
-- The Adreno GPU driver: you download it yourself and add it with `tools/release/gpu-driver/fill.py`.
-- BlackBerry's Wi-Fi and Bluetooth files: the installer copies them from your own phone.
+The installer fetches the Adreno graphics driver from a public source and checks it. The phone copies its own Wi-Fi and
+Bluetooth files. Neither may be passed on here.
+
+## Disclaimer
+
+Free, "as is", without any warranty. As far as the law allows, the authors and contributors are not liable for a broken
+phone, lost data, charges or any other damage. Not connected with or approved by LineageOS, BlackBerry, Google or
+Qualcomm. Full text: [English](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.md#disclaimer), [한국어](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.ko.md#면책사항).
