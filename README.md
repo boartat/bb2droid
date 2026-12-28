@@ -1,7 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright The bb2droid Authors -->
 
-# bb2droid
+# Naples: Android 12L for the BlackBerry Q10 (bb2droid port)
+
+bb2droid의 Q10 포팅 버전입니다. **[Naples 0.2.0 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.0-naples)** ·
+**[설치 설명서](docs/naples-install.ko.md)**
+
+작성자는 BlackBerry Limited와 어떠한 제휴, 보증, 협력 관계도 없는 개인입니다. 이 저장소의 모든 코드, 문서 및 하드웨어 정보는
+연구 및 교육 목적으로 무료로 배포되며, 어떠한 형태의 보증 없이 있는 그대로 제공됩니다. LLM을 활용하여 작성됨을 밝힙니다.
 
 > **This branch is "Naples", a port to the BlackBerry Q10 (SQN100-3).** It is a fork of
 > [meowingwhitey/bb2droid](https://github.com/meowingwhitey/bb2droid) and not the original project. What works, what was

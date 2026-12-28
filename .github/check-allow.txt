@@ -77,6 +77,7 @@ devices/classic/android/device/q10camera/res/values/values.xml hangul 3
 devices/classic/android/device/q10camera/src/org/q10/camera/MainActivity.java hangul 273
 docs/naples-install.ko.md hangul 1598
 devices/classic/boot/naples-release-notes.md hangul 15
+README.md hangul 109
 docs/naples-install.md hangul 3
 installer/lib/easy.py hangul 1315
 installer/macos/install-naples.command hangul 92
