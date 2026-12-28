@@ -7,6 +7,8 @@
 
 bb2droid의 Q10 포팅 버전입니다. 안드로이드 12L, 리니지os 기반입니다.
 
+**제가 아는 한, Q10의 원래 하드웨어에서 안드로이드를 켜고 소스와 설치 파일까지 공개한 첫 사례입니다.** (2026년 12월 29일 기준)
+
 **[Naples 0.2.0 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.0-naples)** ·
 **[설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)**
 
@@ -20,6 +22,9 @@ bb2droid의 Q10 포팅 버전입니다. 안드로이드 12L, 리니지os 기반�
 Naples runs Android 12L (LineageOS 19.1) on the BlackBerry Q10. It is a fork of
 [meowingwhitey/bb2droid](https://github.com/meowingwhitey/bb2droid), which is for the BlackBerry Classic, and not the
 original project. Its code and documentation were written with a large language model (LLM).
+
+**As far as I know, this is the first public release, with source code and install files, of Android running on the original
+hardware of the Q10** (as of 29 December 2026).
 
 **[Download Naples 0.2.0](https://github.com/boartat/bb2droid/releases/tag/v0.2.0-naples)** ·
 **[Installation guide](docs/naples-install.md)** · **[What was found on the Q10](docs/q10-port.md)**
