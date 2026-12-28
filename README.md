@@ -197,6 +197,18 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in
 
 bb2droid stands on the work of many others. Thank you to:
 
+**For Naples, the Q10 port of this fork**
+
+- **[meowingwhitey](https://github.com/meowingwhitey/bb2droid)** – the original bb2droid: the handoff from BB10 to Linux,
+  the kernel work and everything below.
+- **[giannoccarol](https://github.com/giannoccarol/bb2droid)** – the installation on the internal storage, without a
+  microSD card.
+- **He11kern** – contributions to AutoRoot V4, named in its release notes.
+- **[simoneluconi, GalaxyCameraRevived](https://github.com/simoneluconi/GalaxyCameraRevived)** – a kernel driver for the
+  M9MO camera processor, used as a reference.
+
+**For bb2droid, as the original project lists them:**
+
 **Foundations**
 
 - **The Android Open Source Project** – the operating system, and the gralloc module the
