@@ -76,6 +76,8 @@ TEXT = {
         'go': 'Press Enter to continue. To stop, type n and press Enter.',
         'stopped-by-you': 'Stopped. Nothing was changed.',
         'busy': '  Still working. Keep the phone connected and unlocked.',
+        'over': '  BB10 has handed over to Android: look at the phone. This window checks for 10 minutes that it stays so.\n'
+                '  If Android is already on, you can use the phone and close this window.',
         'start': ('The phone\'s screen changes in a few minutes. Do not touch the phone and do not take out the battery.',),
         'done': ('Finished. The setup of Android appears on the phone within a few minutes.', '',
                  'From now on:',
@@ -144,6 +146,8 @@ TEXT = {
         'go': '계속하려면 Enter를 누릅니다. 그만두려면 n을 입력하고 Enter를 누릅니다.',
         'stopped-by-you': '중단했습니다. 아무것도 바꾸지 않았습니다.',
         'busy': '  진행 중입니다. 폰을 연결하고 잠금을 푼 채로 둡니다.',
+        'over': '  BB10에서 안드로이드로 넘어갔습니다. 폰 화면을 확인합니다. 이 창은 10분 동안 이상이 없는지 지켜봅니다.\n'
+                '  안드로이드가 이미 켜졌으면 폰을 쓰고 이 창을 닫아도 됩니다.',
         'start': ('몇 분 뒤 폰 화면이 바뀝니다. 그동안 폰을 만지거나 배터리를 빼지 않습니다.',),
         'done': ('끝났습니다. 몇 분 안에 폰에 안드로이드 첫 설정 화면이 나옵니다.', '',
                  '앞으로는 이렇게 씁니다.',
@@ -384,8 +388,12 @@ class Easy(go.Go):
 
     def say(self, *lines):
         go.Go.say(self, *lines)
-        if clock() - getattr(self.ui, 'shown', clock()) > 60:
+        if not self.handed and clock() - getattr(self.ui, 'shown', clock()) > 60:
             self.tell('busy')
+
+    def android(self):
+        self.tell('over')
+        return go.Go.android(self)
 
     def rehearse(self):
         go.Go.rehearse(self)

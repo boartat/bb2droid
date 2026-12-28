@@ -75,10 +75,10 @@ docs/research/emmc.md missing-path 1
 # The camera app's Korean texts; camera, location and NFC sessions are the names of the interfaces.
 devices/classic/android/device/q10camera/res/values/values.xml hangul 3
 devices/classic/android/device/q10camera/src/org/q10/camera/MainActivity.java hangul 273
-docs/naples-install.ko.md hangul 1580
+docs/naples-install.ko.md hangul 1598
 devices/classic/boot/naples-release-notes.md hangul 15
 docs/naples-install.md hangul 3
-installer/lib/easy.py hangul 1250
+installer/lib/easy.py hangul 1315
 installer/macos/install-naples.command hangul 92
 devices/classic/android/device/q10camera/src/org/q10/camera/MainActivity.java word:session 9
 devices/classic/android/device/modem/ril/gps-q20.c word:session 3
