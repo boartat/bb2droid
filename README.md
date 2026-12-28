@@ -1,8 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright The bb2droid Authors -->
 
-# bb2droid
+# bb2droid (Q10 Port)
+bb2droid의 Q10 포팅버전이며, 공개 릴리즈는 준비되는대로 올라갑니다.
+작성자는 BlackBerry Limited와 어떠한 제휴, 보증, 협력 관계도 없는 개인입니다. 
+이 저장소의 모든 코드, 문서 및 하드웨어 정보는 연구 및 교육 목적으로만 무료로 배포되며, 어떠한 형태의 보증 없이 있는 그대로 제공됩니다.
+LLM을 활용하여 작성됨을 밝힙니다.
 
+> **This fork is dedicated to porting bb2droid to the BlackBerry Q10.**
+> Upstream `bb2droid` targets the BlackBerry Classic (Q20). For original documentation and progress, see the sections below.
 > bb2droid is closer to a proof of concept than a finished product: it tries to run the newest
 > Android that devices based on BlackBerry 10 can carry. All of its code and documentation were
 > written with a large language model (LLM). Where you can, have an AI assistant read the
