@@ -40,6 +40,11 @@ the phone: back up first.** The Windows starter was never run on Windows.
 
 What is new for the Q10: https://github.com/boartat/bb2droid/blob/naples-q10/docs/q10-port.md. The work was done with a lot of help from an AI coding assistant.
 
+Thanks as well to AutoRoot and bb10mt ([bb10.root.sx](https://bb10.root.sx)) with He11kern for root access, LineageOS-UL,
+followmsi, AdrianDC, simoneluconi (GalaxyCameraRevived), stanw47, BBAndroids, balika011 and Guizmox. The whole list:
+[credits](https://github.com/boartat/bb2droid/blob/naples-q10/README.md#credits--acknowledgements). None of them made or
+approved Naples.
+
 ## Not in the download
 
 The installer fetches the Adreno graphics driver from a public source and checks it. The phone copies its own Wi-Fi and
