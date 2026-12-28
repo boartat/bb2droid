@@ -5,7 +5,7 @@
 
 <p align="center"><img src="docs/images/naples-banner.png" width="720" alt="Naples: a bb2droid fork for BlackBerry Q10"></p>
 
-bb2droid의 Q10 포팅 버전입니다. BB10을 지우지 않고 안드로이드 12L을 함께 씁니다.
+bb2droid의 Q10 포팅 버전입니다. 안드로이드 12L, 리니지os 기반입니다.
 
 **[Naples 0.2.0 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.0-naples)** ·
 **[설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)**
