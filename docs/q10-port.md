@@ -24,7 +24,7 @@ Linux. No BlackBerry file, no disassembly and no value that belongs to one phone
 | Battery gauge, charging with automatic stop when full | Work. A long charge from a nearly empty battery was not watched |
 | Headset jack | Plug detection, stereo sound and the headset's microphone work; one headset tried. Button not checked |
 | NFC | Reads a card (ISO-DEP, NFC-A) and its NDEF records; one card tried. Writing a tag and card emulation not tried |
-| GPS | Receives satellites: up to 9 listed and 7 heard indoors. No fix seen yet. Needs Location Services on in BB10 |
+| GPS | Works. First fix after 533 s at a window, without assistance data; accuracy 442 m, then 136 m a minute later. Not tried outdoors. The list of satellites used in the fix stays empty. Turn on Location Services in BB10 first |
 | Modem | Radio on, baseband version read. **No SIM was available: calls, SMS, data and emergency calls are untested** |
 | VoLTE | Missing |
 | SELinux | Permissive |
