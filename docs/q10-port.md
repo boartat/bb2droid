@@ -23,8 +23,8 @@ Linux. No BlackBerry file, no disassembly and no value that belongs to one phone
 | Sensors, vibration, LED, keyboard light | Work |
 | Battery gauge, charging with automatic stop when full | Work. A long charge from a nearly empty battery was not watched |
 | Headset jack | Driver runs. Sound, microphone and button not tried with a real plug |
-| NFC | The chip answers and the service is on. No tag tried |
-| GPS | The HAL starts. No fix tried |
+| NFC | Reads a card (ISO-DEP, NFC-A) and its NDEF records; one card tried. Writing a tag and card emulation not tried |
+| GPS | The HAL starts and the modem accepts the requests. No satellite report and no fix seen so far |
 | Modem | Radio on, baseband version read. **No SIM was available: calls, SMS, data and emergency calls are untested** |
 | VoLTE | Missing |
 | SELinux | Permissive |

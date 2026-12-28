@@ -80,7 +80,9 @@ Do you have another Q10 model and want to help? Open an [issue](https://github.c
 | Starting Android with the installer or the Boot Chooser app | working | Up to about 8 minutes of waiting, then the start of Android |
 | Automatic start after switching the phone on | partly | Seen to begin by itself and start preparing the switch; that start was not recorded to its end. The Boot Chooser app is the way around it |
 | Calls, SMS, mobile data | untested | The radio starts. No SIM card was available |
-| NFC, GPS, headset jack | untested | They start; not tried in real use |
+| NFC | working | Reading, tried with one card. Writing a tag and card payment were not tried |
+| GPS | untested | It starts; no satellite or position seen so far |
+| Headset jack | untested | It starts; not tried in real use |
 | VoLTE | missing | |
 | Deep sleep | missing | Standby uses more battery |
 | SELinux | permissive | It records and does not block |
