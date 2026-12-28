@@ -3,6 +3,8 @@
 
 # Naples: Android 12L for the BlackBerry Q10 (bb2droid port)
 
+<p align="center"><img src="docs/images/naples-banner.png" width="720" alt="Naples: a bb2droid fork for BlackBerry Q10"></p>
+
 bb2droid의 Q10 포팅 버전입니다. BB10을 지우지 않고 안드로이드 12L을 함께 씁니다.
 
 **[Naples 0.2.0 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.0-naples)** ·
@@ -25,6 +27,27 @@ original project. Its code and documentation were written with a large language 
 The phone still starts BlackBerry 10. A program under BB10 then stops it and hands the phone to Linux, and Android starts
 from files in BB10's own data partition. The bootloader stays locked, no microSD card is needed, and a restart brings BB10
 back. How it works: [docs/architecture.md](docs/architecture.md) (the original project's text).
+
+## Pictures
+
+<table>
+<tr>
+<td><img src="docs/images/naples-switching.jpg" width="150" alt="BlackBerry Q10: Boot Chooser under BB10"></td>
+<td><img src="docs/images/naples-boot.jpg" width="150" alt="BlackBerry Q10: Start picture"></td>
+<td><img src="docs/images/naples-home.jpg" width="150" alt="BlackBerry Q10: Home screen"></td>
+<td><img src="docs/images/naples-quick-settings.jpg" width="150" alt="BlackBerry Q10: Quick settings"></td>
+<td><img src="docs/images/naples-camera.jpg" width="150" alt="BlackBerry Q10: Camera"></td>
+</tr>
+<tr>
+<td align="center">Boot Chooser under BB10<br>BB10에서 전환</td>
+<td align="center">Start picture<br>시작 화면</td>
+<td align="center">Home screen<br>홈 화면</td>
+<td align="center">Quick settings<br>빠른 설정</td>
+<td align="center">Camera<br>카메라</td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/images/naples-start.gif" width="250" alt="From BB10 to the Android home screen"><br>From BB10 to Android, 10 times faster than real. The wait before it is not shown.<br>BB10에서 안드로이드로, 10배 빠르게. 그 전의 대기 시간은 빠져 있습니다.</p>
 
 ## Supported devices
 
@@ -50,7 +73,7 @@ Do you have another Q10 model and want to help? Open an [issue](https://github.c
 | Battery level, charging | working | Stops when full. A long charge from a nearly empty battery was not watched |
 | Internal storage | working | No microSD card needed |
 | Starting Android with the installer or the Boot Chooser app | working | Up to about 8 minutes of waiting, then the start of Android |
-| Automatic start after switching the phone on | untested | Set up by the installer, not yet seen from start to end. The Boot Chooser app is the way around it |
+| Automatic start after switching the phone on | partly | Seen to begin by itself and start preparing the switch; that start was not recorded to its end. The Boot Chooser app is the way around it |
 | Calls, SMS, mobile data | untested | The radio starts. No SIM card was available |
 | NFC, GPS, headset jack | untested | They start; not tried in real use |
 | VoLTE | missing | |

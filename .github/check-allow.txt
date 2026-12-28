@@ -21,6 +21,13 @@ kernel/msm8960/series.tree no-header 1
 devices/classic/android/device/lineage.dependencies no-header 1
 # Binary files. List each one, so that a new one is noticed.
 artwork/boot-picture/q20_logo.png no-header 1
+docs/images/naples-banner.png no-header 1
+docs/images/naples-boot.jpg no-header 1
+docs/images/naples-camera.jpg no-header 1
+docs/images/naples-home.jpg no-header 1
+docs/images/naples-quick-settings.jpg no-header 1
+docs/images/naples-start.gif no-header 1
+docs/images/naples-switching.jpg no-header 1
 # Patch files carry the licence of the project they change.
 kernel/msm8960/patches/*.patch no-header 1
 android/patches/*.patch no-header 1
@@ -78,7 +85,7 @@ devices/classic/android/device/q10camera/src/org/q10/camera/MainActivity.java ha
 docs/naples-root.ko.md hangul 1472
 docs/naples-install.ko.md hangul 1616
 devices/classic/boot/naples-release-notes.md hangul 15
-README.md hangul 163
+README.md hangul 207
 docs/naples-install.md hangul 3
 installer/lib/easy.py hangul 1315
 installer/macos/install-naples.command hangul 92
