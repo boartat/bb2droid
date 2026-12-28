@@ -346,6 +346,9 @@ class Go:
             return 'no-answer'
         return (records.first('phone-lock') or {}).get('state', 'unknown')
 
+    def wait_help(self, state, lines):
+        self.say(*lines)
+
     def wait_phone(self, tag, ready=None, waiting=None):
         """Look until the phone answers, is unlocked and, when given, ready() holds. What to do is said once per
         state, not at every look."""
@@ -377,7 +380,7 @@ class Go:
                 if state == 'not-ready':
                     self.say(*(waiting or ()))
                 else:
-                    self.say(*help_text[state])
+                    self.wait_help(state, help_text[state])
                 self.say('Waiting (up to %d minutes; it goes on by itself; Ctrl-C stops) ...' % (LIMIT[tag] // 60))
                 said = state
             if look < looks:

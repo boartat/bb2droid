@@ -440,6 +440,7 @@ def create(root, shell, card_mib=1536):
     _write(os.path.join(root, 'var/rootdata/install.sh'), '# stand-in for the root boot chain\n')
     _write(os.path.join(root, 'pps/services/BattMgr/status'), BATTERY % 80)
     _write(os.path.join(root, 'pps/services/navigator/state'), NAVIGATOR % 'notLocked')
+    _write(os.path.join(root, 'pps/services/deviceproperties'), '@deviceproperties\nmodelname::Q10\nmodelnumber::SQN100-3\n')
     for path, data in radio_files().items():
         with open(os.path.join(root, path), 'wb') as target:
             target.write(data)

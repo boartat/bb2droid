@@ -46,8 +46,8 @@ W = {}
 
 
 class Options:
-    def __init__(self, release, zip_path, allow_dev=False):
-        self.release, self.zip, self.allow_dev = release, zip_path, allow_dev
+    def __init__(self, release, zip_path, allow_dev=False, naples=False):
+        self.release, self.zip, self.allow_dev, self.naples = release, zip_path, allow_dev, naples
 
 
 def setUpModule():

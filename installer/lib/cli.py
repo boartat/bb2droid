@@ -232,9 +232,11 @@ def main(arguments=None, ui=None, outcome=None):
     if options.version:
         print('bb2droid installer %s' % VERSION)
         return 0
-    if options.command not in ('go', 'install', 'guided', 'gui', 'uninstall', 'status', 'logs'):
+    if options.command not in ('go', 'install', 'guided', 'gui', 'easy', 'uninstall', 'status', 'logs'):
         sys.stderr.write(USAGE)
         return 2
+    if options.command == 'easy':
+        options.storage = 'emmc'
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     config_dir = config_folder()
     ui = ui or Ui()
@@ -266,6 +268,9 @@ def main(arguments=None, ui=None, outcome=None):
     if options.command == 'gui':
         from . import gui
         return gui.run(options, config_dir, here)
+    if options.command == 'easy':
+        from . import easy
+        return easy.run(options, config_dir, here)
     if options.command == 'guided':
         from . import guide
         return guide.run(options, config_dir, here, ui)

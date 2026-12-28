@@ -59,7 +59,9 @@ _WHY = _words(
     # `bb2droid go`
     'no-phone', 'restart', 'chooser-off', 'rehearsal', 'start', 'no-android', 'interrupted',
     # `bb2droid go` of the fork: the phone has Android on the other storage than the one asked for
-    'other-storage')
+    'other-storage',
+    # `bb2droid easy` of the fork: not a Q10; no room on the computer
+    'model', 'space-here')
 
 GRAMMAR = {
     'result': _words('ok', 'fail', 'skip', 'done', 'would-act', 'refused', 'failed'),
@@ -84,6 +86,7 @@ GRAMMAR = {
                    # the stages of `bb2droid go`
                    'release', 'phone', 'plan', 'confirm', 'install', 'restart', 'rehearsal', 'arm', 'start',
                    'handoff', 'android'),
+    'model': _words('q10', 'other', 'unknown'),
     'node': _words('present', 'absent'),
     'found': _words('0', '1', 'noapp', 'absent', 'file'),
     'record': _words('none', 'placing', 'placed', 'external', 'removed'),
@@ -152,6 +155,7 @@ STEPS = {
     'firmware': _COMMON + ('name', 'sha256', 'size'),
     'sticky': _COMMON + ('state', 'action'),
     'app': _COMMON + ('state',),
+    'model': _COMMON + ('model',), 'auto': _COMMON + ('state',),
     'dialog': _COMMON + ('state',), 'dialog-state': _COMMON,
     'disarm': _COMMON, 'armed': _COMMON + ('state',), 'armed-state': _COMMON, 'app-check': _COMMON, 'app-record': _COMMON, 'card-state': _COMMON,
     'sticky-check': _COMMON,

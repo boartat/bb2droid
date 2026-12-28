@@ -3200,6 +3200,94 @@ class OneClick(Case):
         self.assertNotIn('Nothing is erased.', output)
         self.assertSame(before, phone.state(card=False), 'not confirmed')
 
+    # ---- the fork: the installation for people without a terminal ----
+    def easy(self, phone, *arguments, stdin='\n\n', release='release-easy', lang='en'):
+        aside = phone.root + '-aside'
+        os.makedirs(aside, exist_ok=True)
+        self.addCleanup(shutil.rmtree, aside, True)
+        open(os.path.join(aside, 'events'), 'w').close()
+        return phone.run('easy', '--userdata-gib', '1', '--release', W[release], *arguments, stdin=stdin,
+                         env={'B2D_TEST_GO_EVENTS': os.path.join(aside, 'events'), 'NAPLES_LANG': lang,
+                              'PYTHONIOENCODING': 'utf-8'})
+
+    @staticmethod
+    def easy_release():
+        if 'release-easy' not in W:
+            W['release-easy'] = os.path.join(W['work'], 'release-easy')
+            make_fixture_release.make(W['release-easy'], os.path.join(W['work'], 'sha256-file'), emmc=True,
+                                      flavours=('dev',), boot={'dev': make_fixture_release.HARDENED})
+
+    def test_the_easy_way(self):
+        self.easy_release()
+        phone = self.emmc_phone()
+        status, output = self.easy(phone)
+        self.assertEqual(status, 0, output)
+        for text in ('[1/7]', '[5/7] Installing', '[7/7] Starting Android', 'Android will be installed',
+                     'Finished. The setup of Android appears', 'Details: '):
+            self.assertIn(text, output)
+        for text in ('armed=1', 'sha256', 'REFUSED', '/var/addons'):
+            self.assertNotIn(text, output, 'plain words only')
+        settings = phone.read(ADDON + '/state/settings').decode()
+        for line in ('storage=emmc', 'armed=1', 'auto=1', 'boot_dialog=1', 'default=android'):
+            self.assertRegex(settings, '(?m)^%s$' % line)
+        # again, in Korean
+        phone.knob('gone')
+        status, output = self.easy(phone, lang='ko')
+        self.assertEqual(status, 0, output)
+        self.assertRegex(output, '[\uac00-\ud7a3]')
+
+    def test_the_easy_way_stops_without_a_change(self):
+        self.easy_release()
+        for change, stdin, text in (
+                (lambda phone: None, '\nn\n', 'Stopped. Nothing was changed.'),
+                (lambda phone: phone.write('pps/services/deviceproperties', b'modelnumber::SQC100-1\n'), '\n\n',
+                 'This is not a BlackBerry Q10 SQN100-3'),
+                (lambda phone: os.remove(phone.path('pps/services/deviceproperties')), '\n\n',
+                 'The model of this phone could not be read'),
+                (lambda phone: phone.knob('df-free-kb', '1000000\n'), '\n\n', 'not enough free space')):
+            phone = self.emmc_phone()
+            change(phone)
+            before = phone.state(card=False)
+            status, output = self.easy(phone, stdin=stdin)
+            self.assertEqual(status, 3, output)
+            self.assertIn(text, output)
+            self.assertSame(before, phone.state(card=False), text)
+
+    def test_the_driver_goes_into_copies(self):
+        from lib import driverplaces, easy, gpudriver
+        folder = tempfile.mkdtemp(dir=W['work'])
+        driver = {'vendor/lib/a.so': b'A' * 5000, 'vendor/lib/b.so': b'B' * 4096}
+        image = b'\1' * 4096
+        for name, data in sorted(driver.items()):
+            for number in range((len(data) + 4095) // 4096):
+                image += (b'NAPLES-GPU-PLACE %s %06d\n' % (name.encode(), number)).ljust(4096, b'.') + b'\2' * 4096
+        release = os.path.join(folder, 'files')
+        os.mkdir(release)
+        assets = []
+        for role, data in (('vendor.img', image), ('system.img', b'system')):
+            with open(os.path.join(release, role), 'wb') as new:
+                new.write(data)
+            assets.append({'role': role, 'file': role, 'sha256': hashlib.sha256(data).hexdigest()})
+        with open(os.path.join(release, 'release.json'), 'w') as new:
+            json.dump({'assets': assets}, new)
+        kept, gpudriver.fetch = gpudriver.fetch, lambda cache, say: (
+            [(('', '', 0, '', '', name), data) for name, data in driver.items()], 2)
+        try:
+            where = easy.with_driver(release, folder, lambda text: None, lambda: None)
+            self.assertEqual(easy.with_driver(release, folder, lambda text: None, lambda: None), where, 'made once')
+        finally:
+            gpudriver.fetch = kept
+        with open(os.path.join(release, 'vendor.img'), 'rb') as same:
+            self.assertEqual(same.read(), image, 'the download stays as it is')
+        with open(os.path.join(where, 'vendor.img'), 'rb') as filled:
+            data = filled.read()
+        self.assertEqual(len(data), len(image))
+        self.assertEqual(data[4096:8192] + data[12288:16384], driver['vendor/lib/a.so'].ljust(8192, b'\0'))
+        self.assertFalse(driverplaces.find_places(os.path.join(where, 'vendor.img')))
+        with open(os.path.join(where, 'release.json')) as described:
+            said = {asset['role']: asset['sha256'] for asset in json.load(described)['assets']}
+        self.assertEqual(said['vendor.img'], hashlib.sha256(data).hexdigest())
+
     def test_a_phone_on_the_internal_storage_is_not_moved_to_the_card(self):
         phone = self.emmc_phone()
         status, output = phone.install('--storage', 'emmc', '--userdata-gib', '1', stdin='', release='release-emmc')
