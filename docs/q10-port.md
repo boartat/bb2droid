@@ -24,7 +24,7 @@ Linux. No BlackBerry file, no disassembly and no value that belongs to one phone
 | Battery gauge, charging with automatic stop when full | Work. A long charge from a nearly empty battery was not watched |
 | Headset jack | Plug detection, stereo sound and the headset's microphone work; one headset tried. Button not checked |
 | NFC | Reads a card (ISO-DEP, NFC-A) and its NDEF records; one card tried. Writing a tag and card emulation not tried |
-| GPS | The HAL starts and the modem accepts the requests. No satellite report and no fix seen so far |
+| GPS | Receives satellites: up to 9 listed and 7 heard indoors. No fix seen yet. Needs Location Services on in BB10 |
 | Modem | Radio on, baseband version read. **No SIM was available: calls, SMS, data and emergency calls are untested** |
 | VoLTE | Missing |
 | SELinux | Permissive |
@@ -141,6 +141,11 @@ the I2C node can appear after the script that looks for it, so the script waits 
 ### GPS (patch 0168, `modem/ril/gps-q20.c`)
 
 The modem's location service over QMI. `q20_modem_allow=loc` lets the HAL start and stop it.
+
+With one start of BB10 every position report came back with status 7 (engine locked) and no satellites. After
+Location Services was turned on in BB10 and Android was started again, the engine ran and satellites were reported. The
+HAL drops a status above 1 without a log line. It does not send the message that sets the lock, because the modem may
+store it.
 
 ### Kernel command line (patch 0167)
 

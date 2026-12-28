@@ -81,7 +81,7 @@ Do you have another Q10 model and want to help? Open an [issue](https://github.c
 | Automatic start after switching the phone on | partly | Seen to begin by itself and start preparing the switch; that start was not recorded to its end. The Boot Chooser app is the way around it |
 | Calls, SMS, mobile data | untested | The radio starts. No SIM card was available |
 | NFC | working | Reading, tried with one card. Writing a tag and card payment were not tried |
-| GPS | untested | It starts; no satellite or position seen so far |
+| GPS | partly | Receives satellites (up to 9 listed, 7 heard, indoors). A position was not seen yet. Turn on Location Services in BB10 before starting Android; otherwise the modem keeps GPS locked |
 | Headset jack | working | Stereo sound and the headset's microphone. The button on the cable was not checked |
 | VoLTE | missing | |
 | Deep sleep | missing | Standby uses more battery |

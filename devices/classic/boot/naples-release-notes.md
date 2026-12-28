@@ -29,7 +29,7 @@ the phone: back up first.** The Windows starter was never run on Windows.
 | Calls, SMS, mobile data | Radio starts, not tried with a SIM |
 | NFC | Works for reading, tried with one card. Writing a tag and card payment not tried |
 | Headset jack | Works: stereo sound and the headset's microphone. The button on the cable was not checked |
-| GPS | Starts, no position seen so far |
+| GPS | Receives satellites, no position seen yet. Turn on Location Services in BB10 first |
 | VoLTE | Missing |
 | Deep sleep | Missing: standby uses more battery |
 | SELinux | Permissive: it records and does not block |
