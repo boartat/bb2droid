@@ -1,0 +1,72 @@
+From 4b863797dcbbdaf4584aea84888954a1c09a54b9 Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 22:45:02 +0000
+Subject: [PATCH] Launcher: a swipe passes one or two cards on a square display
+
+A card has less than half of the width there, so a fling ran over all of them. No upstream commit; written for this project.
+
+Change-Id: I48472d518cab4092cbb144aac551776cbc4b1974
+---
+ .../android/quickstep/views/RecentsView.java  | 37 +++++++++++++++++++
+ 1 file changed, 37 insertions(+)
+
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 7218cd7..3b62b62 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -422,6 +422,10 @@ public abstract class RecentsView<ACTIVITY_TYPE extends StatefulActivity<STATE_T
+ 
+     protected final ACTIVITY_TYPE mActivity;
+     private final float mFastFlingVelocity;
++    // Square displays: a swipe passes one card, a hard one two.
++    private static final int HARD_FLING_VELOCITY_DP = 2500;
++    private static final int LIMITED_FLING_DURATION = 450;
++    private int mTouchDownPage = INVALID_PAGE;
+     private final int mScrollHapticMinGapMillis;
+     private final RecentsModel mModel;
+     private final int mSplitPlaceholderSize;
+@@ -1254,8 +1258,41 @@ public abstract class RecentsView<ACTIVITY_TYPE extends StatefulActivity<STATE_T
+         return isHandlingTouch();
+     }
+ 
++    @Override
++    public boolean dispatchTouchEvent(MotionEvent ev) {
++        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
++            mTouchDownPage = getPageCount() > 0 ? getPageNearestToCenterOfScreen() : INVALID_PAGE;
++        }
++        return super.dispatchTouchEvent(ev);
++    }
++
++    /** Ends a fling at most one or two cards from where the finger went down. */
++    private boolean limitFling() {
++        DeviceProfile dp = mActivity.getDeviceProfile();
++        if (dp.widthPx != dp.heightPx || showAsGrid() || mTouchDownPage == INVALID_PAGE) {
++            return false;
++        }
++        int cards = mScroller.getCurrVelocity()
++                > HARD_FLING_VELOCITY_DP * getResources().getDisplayMetrics().density ? 2 : 1;
++        int current = getPageNearestToCenterOfScreen();
++        int page = Utilities.boundToRange(mNextPage, Math.min(current, mTouchDownPage - cards),
++                Math.max(current, mTouchDownPage + cards));
++        page = Utilities.boundToRange(page, 0, getPageCount() - 1);
++        if (page == mNextPage) {
++            return false;
++        }
++        mNextPage = page;
++        int scroll = mOrientationHandler.getPrimaryScroll(this);
++        mScroller.startScroll(scroll, 0, getScrollForPage(page) - scroll, 0,
++                LIMITED_FLING_DURATION);
++        return true;
++    }
++
+     @Override
+     protected void onNotSnappingToPageInFreeScroll() {
++        if (limitFling()) {
++            return;
++        }
+         int finalPos = mScroller.getFinalX();
+         if (finalPos > mMinScroll && finalPos < mMaxScroll) {
+             int firstPageScroll = getScrollForPage(!mIsRtl ? 0 : getPageCount() - 1);
+-- 
+2.25.1
+

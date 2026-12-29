@@ -27,4 +27,12 @@
     <bool name="config_enablePrivacyDot">false</bool>
     <!-- Rows of tiles on a page of the quick settings (the original: 4); see qs_tile_height in dimens.xml. -->
     <integer name="quick_settings_max_rows">2</integer>
+    <!-- The power menu has three columns on the square screen (the original: 2; see dimens.xml). -->
+    <integer name="power_menu_lite_max_columns">3</integer>
+
+    <!-- Status bar icons that are not shown. AOSP hides the headset icon as well; here it is shown
+         while a wired headset is in the jack. -->
+    <string-array name="config_statusBarIconsToExclude" translatable="false">
+        <item>@*android:string/status_bar_rotate</item>
+    </string-array>
 </resources>

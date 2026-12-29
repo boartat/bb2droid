@@ -55,8 +55,8 @@ import /vendor/etc/init/hw/init.classic.dev.rc
 #                                   (-Xjitzygotepthreadpriority). Default 0; the AOSP value is 19.
 #                                   zygote forks system_server only after this thread has verified
 #                                   the classes of the mainline modules
-#   androidboot.q20.anim=1          leave the window, transition and animator scales alone. By
-#                                   default all three are set to 0 after boot
+#   androidboot.q20.anim=1          leave the window, transition and animator scales alone. With
+#                                   software rendering all three are otherwise set to 0 after boot
 #   androidboot.q20.density=<dpi>   display density. Default 256 (ro.sf.lcd_density in vendor.prop);
 #                                   overridden through qemu.sf.lcd_density
 #   androidboot.q20.stayon=1|0|keep 1 = after boot set stay_on_while_plugged_in=7 and
@@ -624,8 +624,22 @@ service q20-anim-off /system/bin/sh -c "cmd settings put global window_animation
     group root
     seclabel u:r:q20_settings:s0
 
-on property:sys.boot_completed=1 && property:vendor.q20.anim=0
+on property:sys.boot_completed=1 && property:vendor.q20.anim=0 && property:ro.boot.q20.gfx=sw
     start q20-anim-off
+on property:sys.boot_completed=1 && property:vendor.q20.anim=0 && property:ro.boot.q20.gfx=sw-ion
+    start q20-anim-off
+
+# With the GPU they are on. Up to 0.2.0 they were written as 0 here too: without them there is no charging animation and
+# the cards of the recent apps jump. Written once, so that a choice in the developer options stays.
+service q20-anim-on /system/bin/sh -c "cmd settings get secure q20_animations_set | grep -qx null && cmd settings put global window_animation_scale 1 && cmd settings put global transition_animation_scale 1 && cmd settings put global animator_duration_scale 1 && cmd settings put secure q20_animations_set 1"
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:q20_settings:s0
+
+on property:sys.boot_completed=1 && property:ro.boot.q20.gfx=adreno
+    start q20-anim-on
 
 # The one-line clock on the lock screen: the square screen has no room for two lines of large digits. Written only
 # while the setting has no value, so that the choice in Settings (two-line clock) stays.

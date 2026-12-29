@@ -1,0 +1,40 @@
+From bcf9bbe1564b02f73547b17b1329283f21c0468a Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 22:45:03 +0000
+Subject: [PATCH] Launcher: tilting does not turn the recent apps on a square
+ display
+
+It shows as much when it stays upright. No upstream commit; written for this project.
+
+Change-Id: I6587fe864e42a1e9bad0ed795e0dd2d3253de914
+---
+ quickstep/src/com/android/quickstep/views/RecentsView.java | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 3b62b62..09dc23e 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -97,6 +97,7 @@ import android.view.HapticFeedbackConstants;
+ import android.view.KeyEvent;
+ import android.view.LayoutInflater;
+ import android.view.MotionEvent;
++import android.view.Surface;
+ import android.view.View;
+ import android.view.ViewDebug;
+ import android.view.ViewGroup;
+@@ -2118,6 +2119,11 @@ public abstract class RecentsView<ACTIVITY_TYPE extends StatefulActivity<STATE_T
+             // Let system take care of the rotation
+             return;
+         }
++        DeviceProfile dp = mActivity.getDeviceProfile();
++        if (dp.widthPx == dp.heightPx && newRotation != Surface.ROTATION_0) {
++            // A square display shows as much when it stays upright.
++            return;
++        }
+         AnimatorSet pa = setRecentsChangedOrientation(true);
+         pa.addListener(AnimatorListeners.forSuccessCallback(() -> {
+             setLayoutRotation(newRotation, mOrientationState.getDisplayRotation());
+-- 
+2.25.1
+

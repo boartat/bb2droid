@@ -1,0 +1,39 @@
+From f2f4811d8ce800e6a728706702f2696b52528f7b Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 22:45:01 +0000
+Subject: [PATCH] Launcher: cards do not get small in a fast swipe on a square
+ display
+
+They shrank to 29 percent of the width and grew to 46 when the finger was lifted (Q10). No upstream commit; written for this project.
+
+Change-Id: I95cdb2ee697a4bd543952de60ac95fead164e9d6
+---
+ .../quickstep/util/AnimatorControllerWithResistance.java     | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/quickstep/src/com/android/quickstep/util/AnimatorControllerWithResistance.java b/quickstep/src/com/android/quickstep/util/AnimatorControllerWithResistance.java
+index 7c83833..71bf71d 100644
+--- a/quickstep/src/com/android/quickstep/util/AnimatorControllerWithResistance.java
++++ b/quickstep/src/com/android/quickstep/util/AnimatorControllerWithResistance.java
+@@ -50,6 +50,9 @@ public class AnimatorControllerWithResistance {
+     private enum RecentsResistanceParams {
+         FROM_APP(0.75f, 0.5f, 1f, false),
+         FROM_APP_TABLET(1f, 0.7f, 1f, true),
++        // On a square display the finger passes the place of the cards after a short way, so with
++        // FROM_APP they get small and then grow when the finger is lifted.
++        FROM_APP_SQUARE(0.95f, 0.85f, 0.3f, false),
+         FROM_OVERVIEW(1f, 0.75f, 0.5f, false);
+ 
+         RecentsResistanceParams(float scaleStartResist, float scaleMaxResist,
+@@ -257,6 +260,8 @@ public class AnimatorControllerWithResistance {
+             this.translationProperty = translationProperty;
+             if (dp.isTablet) {
+                 resistanceParams = RecentsResistanceParams.FROM_APP_TABLET;
++            } else if (dp.widthPx == dp.heightPx) {
++                resistanceParams = RecentsResistanceParams.FROM_APP_SQUARE;
+             } else {
+                 resistanceParams = RecentsResistanceParams.FROM_APP;
+             }
+-- 
+2.25.1
+

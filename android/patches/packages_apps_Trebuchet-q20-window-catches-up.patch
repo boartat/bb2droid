@@ -1,0 +1,144 @@
+From 8b540fac6df4d175af67776334d3eb3ec953ce6d Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 22:45:02 +0000
+Subject: [PATCH] Launcher: the window catches up with the finger without a
+ jump
+
+The first frame after the start of the recents animation came 150 ms late (Q10). No upstream commit; written for this project.
+
+Change-Id: I596714dc514ec0ddf4d825615d8bab42c428f6a8
+---
+ .../android/quickstep/AbsSwipeUpHandler.java  | 58 +++++++++++++++++--
+ 1 file changed, 54 insertions(+), 4 deletions(-)
+
+diff --git a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+index f2bcaa7..f9abeb3 100644
+--- a/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
++++ b/quickstep/src/com/android/quickstep/AbsSwipeUpHandler.java
+@@ -53,6 +53,7 @@ import static com.android.systemui.shared.system.RemoteAnimationTargetCompat.ACT
+ import android.animation.Animator;
+ import android.animation.AnimatorListenerAdapter;
+ import android.animation.AnimatorSet;
++import android.animation.TimeAnimator;
+ import android.animation.ValueAnimator;
+ import android.annotation.TargetApi;
+ import android.app.Activity;
+@@ -268,6 +269,17 @@ public abstract class AbsSwipeUpHandler<T extends StatefulActivity<S>,
+ 
+     private boolean mPassedOverviewThreshold;
+     private boolean mGestureStarted;
++
++    // The window can be moved only some time after the finger started. From 0 to 1: how much of the
++    // way of the finger the window has caught up with, so that it does not jump there.
++    // The first frames are slow, so a frame counts for no more than CATCH_UP_MAX_FRAME ms.
++    private static final int CATCH_UP_DURATION = 130;
++    private static final int CATCH_UP_MAX_FRAME = 20;
++    private TimeAnimator mCatchUpAnimator;
++    private final AnimatedFloat mCatchUp = new AnimatedFloat(this::updateFinalShift);
++    {
++        mCatchUp.value = 1;
++    }
+     private boolean mLogDirectionUpOrLeft = true;
+     private PointF mDownPos;
+     private boolean mIsLikelyToStartNewTask;
+@@ -756,13 +768,47 @@ public abstract class AbsSwipeUpHandler<T extends StatefulActivity<S>,
+         updateLauncherTransitionProgress();
+     }
+ 
++    private float getWindowShift() {
++        return mCurrentShift.value * mCatchUp.value;
++    }
++
++    private void startCatchUp() {
++        if (mCurrentShift.value < 0.1f || mGestureState.getEndTarget() != null) {
++            return;
++        }
++        stopCatchUp(0);
++        mCatchUp.value = 0;
++        final float[] time = {0};
++        mCatchUpAnimator = new TimeAnimator();
++        mCatchUpAnimator.setTimeListener((animator, totalTime, deltaTime) -> {
++            time[0] += Math.min(deltaTime, CATCH_UP_MAX_FRAME);
++            float progress = Math.min(1, time[0] / CATCH_UP_DURATION);
++            mCatchUp.updateValue(DEACCEL.getInterpolation(progress));
++            if (progress >= 1) {
++                animator.cancel();
++            }
++        });
++        mCatchUpAnimator.start();
++    }
++
++    /** Ends it without moving the window, and returns the shift the window is at. */
++    private float stopCatchUp(float shift) {
++        float reached = mCatchUp.value;
++        if (mCatchUpAnimator != null) {
++            mCatchUpAnimator.cancel();
++            mCatchUpAnimator = null;
++        }
++        mCatchUp.value = 1;
++        return shift * reached;
++    }
++
+     private void updateLauncherTransitionProgress() {
+         if (mLauncherTransitionController == null
+                 || !canCreateNewOrUpdateExistingLauncherTransitionController()) {
+             return;
+         }
+         mLauncherTransitionController.setProgress(
+-                Math.max(mCurrentShift.value, getScaleProgressDueToScroll()), mDragLengthFactor);
++                Math.max(getWindowShift(), getScaleProgressDueToScroll()), mDragLengthFactor);
+     }
+ 
+     /**
+@@ -828,6 +874,8 @@ public abstract class AbsSwipeUpHandler<T extends StatefulActivity<S>,
+             orientationState.setMultiWindowMode(dp.isMultiWindowMode);
+         }
+ 
++        startCatchUp();
++
+         // Notify when the animation starts
+         flushOnRecentsAnimationAndLauncherBound();
+ 
+@@ -1258,6 +1306,7 @@ public abstract class AbsSwipeUpHandler<T extends StatefulActivity<S>,
+         }
+ 
+         if (mGestureState.getEndTarget() == HOME) {
++            final float homeStart = stopCatchUp(start);
+             getOrientationHandler().adjustFloatingIconStartVelocity(velocityPxPerMs);
+             final RemoteAnimationTargetCompat runningTaskTarget = mRecentsAnimationTargets != null
+                     ? mRecentsAnimationTargets.findTask(mGestureState.getRunningTaskId())
+@@ -1279,12 +1328,12 @@ public abstract class AbsSwipeUpHandler<T extends StatefulActivity<S>,
+             final RectFSpringAnim[] windowAnim;
+             if (mIsSwipingPipToHome) {
+                 mSwipePipToHomeAnimator = createWindowAnimationToPip(
+-                        homeAnimFactory, runningTaskTarget, start);
++                        homeAnimFactory, runningTaskTarget, homeStart);
+                 mSwipePipToHomeAnimators[0] = mSwipePipToHomeAnimator;
+                 windowAnim = mSwipePipToHomeAnimators;
+             } else {
+                 mSwipePipToHomeAnimator = null;
+-                windowAnim = createWindowAnimationToHome(start, homeAnimFactory);
++                windowAnim = createWindowAnimationToHome(homeStart, homeAnimFactory);
+ 
+                 windowAnim[0].addAnimatorListener(new AnimationSuccessListener() {
+                     @Override
+@@ -1581,6 +1630,7 @@ public abstract class AbsSwipeUpHandler<T extends StatefulActivity<S>,
+      */
+     private void cancelCurrentAnimation() {
+         mCanceled = true;
++        stopCatchUp(0);
+         mCurrentShift.cancelAnimation();
+ 
+         // Cleanup when switching handlers
+@@ -1978,7 +2028,7 @@ public abstract class AbsSwipeUpHandler<T extends StatefulActivity<S>,
+             AnimatorControllerWithResistance playbackController =
+                     remoteHandle.getPlaybackController();
+             if (playbackController != null) {
+-                playbackController.setProgress(Math.max(mCurrentShift.value,
++                playbackController.setProgress(Math.max(getWindowShift(),
+                         getScaleProgressDueToScroll()), mDragLengthFactor);
+             }
+ 
+-- 
+2.25.1
+

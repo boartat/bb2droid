@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright The bb2droid Authors -->
-# Naples 0.2.0: Android 12L for the BlackBerry Q10 (unofficial)
+# Naples 0.2.1: Android 12L for the BlackBerry Q10 (unofficial)
 
 **[한국어 설치 설명서](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.ko.md)** · **[Installation guide](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.md)**
 
@@ -9,10 +9,56 @@ version, tried on **one phone**.
 
 **Do not rely on it for emergency calls.** Calls, SMS and mobile data were never tried with a SIM card.
 
+## New in 0.2.1
+
+<table>
+<tr>
+<td><img src="https://raw.githubusercontent.com/boartat/bb2droid/naples-q10/docs/images/naples-021-recent-apps.gif" width="230" alt="Naples 0.2.1: recent apps"></td>
+<td><img src="https://raw.githubusercontent.com/boartat/bb2droid/naples-q10/docs/images/naples-021-quick-settings.gif" width="230" alt="Naples 0.2.1: quick settings"></td>
+<td><img src="https://raw.githubusercontent.com/boartat/bb2droid/naples-q10/docs/images/naples-021-power-menu.gif" width="230" alt="Naples 0.2.1: power menu"></td>
+</tr>
+<tr>
+<td align="center">Recent apps keep their size<br>최근 앱 넘기기</td>
+<td align="center">Quick settings fold cleanly<br>빠른 설정 접기</td>
+<td align="center">Power menu that fits<br>화면에 맞춘 전원 메뉴</td>
+</tr>
+<tr>
+<td><img src="https://raw.githubusercontent.com/boartat/bb2droid/naples-q10/docs/images/naples-021-lock-screen.jpg" width="230" alt="Naples 0.2.1: lock screen"></td>
+<td><img src="https://raw.githubusercontent.com/boartat/bb2droid/naples-q10/docs/images/naples-021-gesture-settings.jpg" width="230" alt="Naples 0.2.1: gesture settings"></td>
+<td><img src="https://raw.githubusercontent.com/boartat/bb2droid/naples-q10/docs/images/naples-021-headset-icon.jpg" width="230" alt="Naples 0.2.1: headset icon in the status bar"></td>
+</tr>
+<tr>
+<td align="center">Lock icon beside the clock<br>시계 옆 자물쇠</td>
+<td align="center">Gesture bar size can be set<br>내비게이션 바 크기 조절</td>
+<td align="center">Headset icon in the status bar<br>상단바 이어폰 아이콘</td>
+</tr>
+</table>
+
+Recorded on the phone itself. These screen changes were made in this project for the square display of the Q10.
+
+- **Smoother screen.** The graphics chip runs at 400 MHz instead of 192 MHz and still rests when nothing moves. Pulling
+  the shade down took 34 ms per frame instead of 48 ms on the tested phone. It is faster, not perfectly smooth.
+- **Charger.** Plugging in and pulling out is noticed in about half a second (a second with the screen off), before up to
+  a minute.
+- **Recent apps.** Cards no longer shrink in a fast swipe, a swipe passes one or two cards, tilting the phone does not
+  turn them, and the picture of the next card is read ahead.
+- **Lock screen.** A quarter of the screen is enough for the unlock swipe. The lock icon is beside the clock and no longer
+  under the notifications.
+- **Status bar, power menu, volume.** Larger status bar icons, a power menu that fits the square screen, a headset icon in
+  the status bar and the volume panel while a wired headset is in, and no "On" left in the quick settings when they fold.
+- **Settings.** The size of the gesture bar, the length of the unlock swipe and the back gesture can be set.
+
+**Known problem:** "System UI isn't responding" can appear now and then. The cause is not found yet.
+
+**How it was tried:** the new screens, the new kernel and the 400 MHz start ran on the phone for a short time. The finished zip
+was checked on a computer; it has not been installed on a phone yet.
+
+**Update from 0.2.0:** run `Install Naples` of this version. Your Android data stays. Back up what matters first.
+
 ## Install
 
 You need a Q10 rooted with AutoRoot, about 9 GB free on the phone, and a Mac or a Windows computer. No SD card. Unzip all
-of `Naples-0.2.0-Q10.zip`, connect and unlock the phone, open `Install Naples` and follow the window. **Rooting may erase
+of `Naples-0.2.1-Q10.zip`, connect and unlock the phone, open `Install Naples` and follow the window. **Rooting may erase
 the phone: back up first.** The Windows starter was never run on Windows.
 
 ## State of the hardware

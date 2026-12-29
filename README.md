@@ -9,7 +9,7 @@ bb2droid의 Q10 포팅 버전입니다. 안드로이드 12L, 리니지os 기반�
 
 **제가 아는 한도 내에서, Q10의 하드웨어 개조없이 안드로이드 부팅에 성공하였으며, 소스와 설치 파일까지 전부 공개한 첫 사례입니다.** (2026년 12월 29일 기준)
 
-**[Naples 0.2.0 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.0-naples)** ·
+**[Naples 0.2.1 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.1-naples)** ·
 **[설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)**
 
 작성자는 BlackBerry Limited와 어떠한 제휴, 보증, 협력관계도 없는 개인입니다. 이 저장소의 모든 코드, 문서 및 하드웨어 정보는
@@ -26,7 +26,7 @@ original project. Its code and documentation were written with a large language 
 **As far as I know, this is the first public release, with source code and install files, of Android running on the original
 hardware of the Q10** (as of 29 December 2026).
 
-**[Download Naples 0.2.0](https://github.com/boartat/bb2droid/releases/tag/v0.2.0-naples)** ·
+**[Download Naples 0.2.1](https://github.com/boartat/bb2droid/releases/tag/v0.2.1-naples)** ·
 **[Installation guide](docs/naples-install.md)** · **[What was found on the Q10](docs/q10-port.md)**
 
 The phone still starts BlackBerry 10. A program under BB10 then stops it and hands the phone to Linux, and Android starts
@@ -53,6 +53,37 @@ back. How it works: [docs/architecture.md](docs/architecture.md) (the original p
 </table>
 
 <p align="center"><img src="docs/images/naples-start.gif" width="250" alt="From BB10 to the Android home screen"><br>BB10 → Android<br>About 1 min 47 s in real time, waiting not included</p>
+
+## New in 0.2.1
+
+Recorded on the phone itself. These screen changes were made in this project for the square display of the Q10.
+Q10의 정사각형 화면에 맞춰 이 프로젝트에서 직접 고친 화면들이며, 실제 폰에서 녹화했습니다.
+
+<table>
+<tr>
+<td><img src="docs/images/naples-021-recent-apps.gif" width="230" alt="Naples 0.2.1: recent apps"></td>
+<td><img src="docs/images/naples-021-quick-settings.gif" width="230" alt="Naples 0.2.1: quick settings"></td>
+<td><img src="docs/images/naples-021-power-menu.gif" width="230" alt="Naples 0.2.1: power menu"></td>
+</tr>
+<tr>
+<td align="center">Recent apps keep their size<br>최근 앱 넘기기</td>
+<td align="center">Quick settings fold cleanly<br>빠른 설정 접기</td>
+<td align="center">Power menu that fits<br>화면에 맞춘 전원 메뉴</td>
+</tr>
+<tr>
+<td><img src="docs/images/naples-021-lock-screen.jpg" width="230" alt="Naples 0.2.1: lock screen"></td>
+<td><img src="docs/images/naples-021-gesture-settings.jpg" width="230" alt="Naples 0.2.1: gesture settings"></td>
+<td><img src="docs/images/naples-021-headset-icon.jpg" width="230" alt="Naples 0.2.1: headset icon in the status bar"></td>
+</tr>
+<tr>
+<td align="center">Lock icon beside the clock<br>시계 옆 자물쇠</td>
+<td align="center">Gesture bar size can be set<br>내비게이션 바 크기 조절</td>
+<td align="center">Headset icon in the status bar<br>상단바 이어폰 아이콘</td>
+</tr>
+</table>
+
+The graphics chip also runs faster (400 MHz instead of 192 MHz), and the charger is noticed at once. The whole list is in the
+[release notes](devices/classic/boot/naples-release-notes.md#new-in-021).
 
 ## Supported devices
 

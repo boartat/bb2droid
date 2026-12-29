@@ -1,0 +1,29 @@
+From b04dc1c84899ff823129035bea8f70c1f2fc9d3a Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 22:19:12 +0000
+Subject: [PATCH] SystemUI: a quarter of the screen is enough for a swipe
+
+The false touch check asks for 1.5 or, with the proximity sensor covered,
+3 inches. On a 2.4 inch high screen the cap of 80 percent of the screen
+decided: 514 of 720 pixels, so a swipe of 433 pixels did not unlock (seen
+on a Q10). No upstream commit; written for this project.
+---
+ .../src/com/android/systemui/classifier/DistanceClassifier.java | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/classifier/DistanceClassifier.java b/packages/SystemUI/src/com/android/systemui/classifier/DistanceClassifier.java
+index d0fe1c37d4fa..e25e5e1b3451 100644
+--- a/packages/SystemUI/src/com/android/systemui/classifier/DistanceClassifier.java
++++ b/packages/SystemUI/src/com/android/systemui/classifier/DistanceClassifier.java
+@@ -47,7 +47,7 @@ class DistanceClassifier extends FalsingClassifier {
+     private static final float HORIZONTAL_SWIPE_THRESHOLD_DISTANCE_IN = 3;
+     private static final float VERTICAL_SWIPE_THRESHOLD_DISTANCE_IN = 3;
+     private static final float VELOCITY_TO_DISTANCE = 30f;
+-    private static final float SCREEN_FRACTION_MAX_DISTANCE = 0.8f;
++    private static final float SCREEN_FRACTION_MAX_DISTANCE = 0.25f;
+ 
+     private final float mVerticalFlingThresholdPx;
+     private final float mHorizontalFlingThresholdPx;
+-- 
+2.25.1
+

@@ -1,0 +1,170 @@
+From df8eef78081bf5a3cc6dabf28b47c7923bf74ced Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 22:30:47 +0000
+Subject: [PATCH] SystemUI: the size of the gesture bar can be set
+
+The secure setting q20_nav_handle_scale changes the width and the thickness
+at once. No upstream commit; written for this project.
+---
+ .../gestural/NavigationHandle.java            | 59 ++++++++++++++++++-
+ .../QuickswitchOrientedNavHandle.java         | 16 +++--
+ 2 files changed, 64 insertions(+), 11 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java
+index 33e6aa46724b..f767ebb9c4e7 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/NavigationHandle.java
+@@ -20,9 +20,13 @@ import android.animation.ArgbEvaluator;
+ import android.annotation.ColorInt;
+ import android.content.Context;
+ import android.content.res.Resources;
++import android.database.ContentObserver;
+ import android.graphics.Canvas;
+ import android.graphics.Paint;
+ import android.graphics.drawable.Drawable;
++import android.os.Handler;
++import android.os.Looper;
++import android.provider.Settings;
+ import android.util.AttributeSet;
+ import android.view.ContextThemeWrapper;
+ import android.view.View;
+@@ -33,10 +37,23 @@ import com.android.systemui.navigationbar.buttons.ButtonInterface;
+ 
+ public class NavigationHandle extends View implements ButtonInterface {
+ 
++    /** Secure setting, a float: the size of the bar relative to the dimens. Set by the Settings app. */
++    private static final String SIZE_SCALE = "q20_nav_handle_scale";
++
+     protected final Paint mPaint = new Paint();
+     private @ColorInt final int mLightColor;
+     private @ColorInt final int mDarkColor;
+-    protected final int mRadius;
++    protected int mRadius;
++    private final int mFullRadius;
++    private final int mFullWidth;
++    private float mSizeScale = 1f;
++    private final ContentObserver mSizeObserver =
++            new ContentObserver(new Handler(Looper.getMainLooper())) {
++                @Override
++                public void onChange(boolean selfChange) {
++                    updateSize();
++                }
++            };
+     protected final int mBottom;
+     private boolean mRequiresInvalidate;
+ 
+@@ -47,7 +64,9 @@ public class NavigationHandle extends View implements ButtonInterface {
+     public NavigationHandle(Context context, AttributeSet attr) {
+         super(context, attr);
+         final Resources res = context.getResources();
+-        mRadius = res.getDimensionPixelSize(R.dimen.navigation_handle_radius);
++        mFullRadius = res.getDimensionPixelSize(R.dimen.navigation_handle_radius);
++        mFullWidth = res.getDimensionPixelSize(R.dimen.navigation_home_handle_width);
++        mRadius = mFullRadius;
+         mBottom = res.getDimensionPixelSize(R.dimen.navigation_handle_bottom);
+ 
+         final int dualToneDarkTheme = Utils.getThemeAttr(context, R.attr.darkIconTheme);
+@@ -58,6 +77,42 @@ public class NavigationHandle extends View implements ButtonInterface {
+         mDarkColor = Utils.getColorAttrDefaultColor(darkContext, R.attr.homeHandleColor);
+         mPaint.setAntiAlias(true);
+         setFocusable(false);
++        updateSize();
++    }
++
++    private void updateSize() {
++        float scale = Settings.Secure.getFloat(getContext().getContentResolver(), SIZE_SCALE, 1f);
++        mSizeScale = Math.max(0.25f, Math.min(scale, 2f));
++        mRadius = Math.max(1, Math.round(mFullRadius * mSizeScale));
++        requestLayout();
++        invalidate();
++    }
++
++    protected int getHandleWidth() {
++        return Math.round(mFullWidth * mSizeScale);
++    }
++
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        getContext().getContentResolver().registerContentObserver(
++                Settings.Secure.getUriFor(SIZE_SCALE), false, mSizeObserver);
++        updateSize();
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        super.onDetachedFromWindow();
++        getContext().getContentResolver().unregisterContentObserver(mSizeObserver);
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        // Only the bar in the navigation bar has a width of its own; others fill their window.
++        if (getLayoutParams() != null && getLayoutParams().width == mFullWidth) {
++            widthMeasureSpec = MeasureSpec.makeMeasureSpec(getHandleWidth(), MeasureSpec.EXACTLY);
++        }
++        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+     }
+ 
+     @Override
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/QuickswitchOrientedNavHandle.java b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/QuickswitchOrientedNavHandle.java
+index 71c8a2c1e6ca..83bccceefeb8 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/QuickswitchOrientedNavHandle.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/gestural/QuickswitchOrientedNavHandle.java
+@@ -21,17 +21,14 @@ import android.graphics.Canvas;
+ import android.graphics.RectF;
+ import android.view.Surface;
+ 
+-import com.android.systemui.R;
+ 
+ /** Temporarily shown view when using QuickSwitch to switch between apps of different rotations */
+ public class QuickswitchOrientedNavHandle extends NavigationHandle {
+-    private final int mWidth;
+     private final RectF mTmpBoundsRectF = new RectF();
+     private @Surface.Rotation int mDeltaRotation;
+ 
+     public QuickswitchOrientedNavHandle(Context context) {
+         super(context);
+-        mWidth = context.getResources().getDimensionPixelSize(R.dimen.navigation_home_handle_width);
+     }
+ 
+     public void setDeltaRotation(@Surface.Rotation int rotation) {
+@@ -50,28 +47,29 @@ public class QuickswitchOrientedNavHandle extends NavigationHandle {
+         int right;
+         int radiusOffset = mRadius * 2;
+         int topStart = getLocationOnScreen()[1];
++        int handleWidth = getHandleWidth();
+ 
+         switch (mDeltaRotation) {
+             default:
+             case Surface.ROTATION_0:
+             case Surface.ROTATION_180:
+                 int height = mRadius * 2;
+-                left = getWidth() / 2 - mWidth / 2;
++                left = getWidth() / 2 - handleWidth / 2;
+                 top = (getHeight() - mBottom - height);
+-                right = getWidth() / 2 + mWidth / 2;
++                right = getWidth() / 2 + handleWidth / 2;
+                 bottom = top + height;
+                 break;
+             case Surface.ROTATION_90:
+                 left = mBottom;
+                 right = left + radiusOffset;
+-                top = getHeight() / 2 - (mWidth / 2) - (topStart / 2);
+-                bottom = top + mWidth;
++                top = getHeight() / 2 - (handleWidth / 2) - (topStart / 2);
++                bottom = top + handleWidth;
+                 break;
+             case Surface.ROTATION_270:
+                 right = getWidth() - mBottom;
+                 left = right - radiusOffset;
+-                top = getHeight() / 2 - (mWidth / 2) - (topStart / 2);
+-                bottom = top + mWidth;
++                top = getHeight() / 2 - (handleWidth / 2) - (topStart / 2);
++                bottom = top + handleWidth;
+                 break;
+         }
+         mTmpBoundsRectF.set(left, top, right, bottom);
+-- 
+2.25.1
+

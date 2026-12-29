@@ -1,0 +1,101 @@
+From fcc7af63e0e5cdc3e417930404b77ddbec5a90af Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 23:07:20 +0000
+Subject: [PATCH] Launcher: a card does not turn white while its picture is
+ read
+
+The pictures were loaded for two cards on either side and three were kept.
+On a square display the cards are small and a swipe reaches a card whose
+picture is not there yet: it showed its app's background color, white for
+many apps.  Load four on either side, keep ten (about 2 MB each at
+720x720), and use a dark color meanwhile when the dark theme is on.
+
+Change-Id: Icc1fadd034849b67f9f8fb44390333777d1b4f8b
+---
+ quickstep/res/values/config.xml                       |  2 +-
+ .../src/com/android/quickstep/views/RecentsView.java  | 10 ++++++++--
+ .../android/quickstep/views/TaskThumbnailView.java    | 11 +++++++++++
+ 3 files changed, 20 insertions(+), 3 deletions(-)
+
+diff --git a/quickstep/res/values/config.xml b/quickstep/res/values/config.xml
+index 3483fce..74cc689 100644
+--- a/quickstep/res/values/config.xml
++++ b/quickstep/res/values/config.xml
+@@ -28,7 +28,7 @@
+ 
+     <!-- The number of thumbnails and icons to keep in the cache. The thumbnail cache size also
+          determines how many thumbnails will be fetched in the background. -->
+-    <integer name="recentsThumbnailCacheSize">3</integer>
++    <integer name="recentsThumbnailCacheSize">10</integer>
+     <integer name="recentsIconCacheSize">12</integer>
+     <integer name="recentsScrollHapticMinGapMillis">20</integer>
+ 
+diff --git a/quickstep/src/com/android/quickstep/views/RecentsView.java b/quickstep/src/com/android/quickstep/views/RecentsView.java
+index 09dc23e..5389e0f 100644
+--- a/quickstep/src/com/android/quickstep/views/RecentsView.java
++++ b/quickstep/src/com/android/quickstep/views/RecentsView.java
+@@ -1860,6 +1860,12 @@ public abstract class RecentsView<ACTIVITY_TYPE extends StatefulActivity<STATE_T
+         return minDistanceFromScreenStartIndex;
+     }
+ 
++    /**
++     * Pictures are loaded for this many cards on either side of the one in the middle.  With two,
++     * a swipe reached a card before its picture was read and it showed its app's background color.
++     */
++    private static final int VISIBLE_DATA_RANGE = 4;
++
+     /**
+      * Iterates through all the tasks, and loads the associated task data for newly visible tasks,
+      * and unloads the associated task data for tasks that are no longer visible.
+@@ -1886,8 +1892,8 @@ public abstract class RecentsView<ACTIVITY_TYPE extends StatefulActivity<STATE_T
+         } else {
+             int centerPageIndex = getPageNearestToCenterOfScreen();
+             int numChildren = getChildCount();
+-            lower = Math.max(0, centerPageIndex - 2);
+-            upper = Math.min(centerPageIndex + 2, numChildren - 1);
++            lower = Math.max(0, centerPageIndex - VISIBLE_DATA_RANGE);
++            upper = Math.min(centerPageIndex + VISIBLE_DATA_RANGE, numChildren - 1);
+         }
+ 
+         // Update the task data for the in/visible children
+diff --git a/quickstep/src/com/android/quickstep/views/TaskThumbnailView.java b/quickstep/src/com/android/quickstep/views/TaskThumbnailView.java
+index d833877..e5ca9ec 100644
+--- a/quickstep/src/com/android/quickstep/views/TaskThumbnailView.java
++++ b/quickstep/src/com/android/quickstep/views/TaskThumbnailView.java
+@@ -81,8 +81,11 @@ public class TaskThumbnailView extends View {
+     private final BaseActivity mActivity;
+     @Nullable
+     private TaskOverlay mOverlay;
++    private static final int LOADING_COLOR_DARK = 0xFF2B2D2E;
++
+     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+     private final Paint mBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint mLoadingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+     private final Paint mClearPaint = new Paint();
+     private final Paint mDimmingPaintAfterClearing = new Paint();
+     private final int mDimColor;
+@@ -116,6 +119,7 @@ public class TaskThumbnailView extends View {
+         super(context, attrs, defStyleAttr);
+         mPaint.setFilterBitmap(true);
+         mBackgroundPaint.setColor(Color.WHITE);
++        mLoadingPaint.setColor(LOADING_COLOR_DARK);
+         mClearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+         mActivity = BaseActivity.fromContext(context);
+         // Initialize with placeholder value. It is overridden later by TaskView
+@@ -307,6 +311,13 @@ public class TaskThumbnailView extends View {
+             }
+         }
+ 
++        if (mTask != null && !mTask.isLocked && mThumbnailData == null
++                && Utilities.isDarkTheme(getContext())) {
++            // The picture is still being read: no white card on a dark screen meanwhile.
++            canvas.drawRoundRect(x, y, width, height, cornerRadius, cornerRadius, mLoadingPaint);
++            return;
++        }
++
+         // Always draw the background since the snapshots might be translucent or partially empty
+         // (For example, tasks been reparented out of dismissing split root when drag-to-dismiss
+         // split screen).
+-- 
+2.25.1
+

@@ -141,7 +141,11 @@ recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-
 recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-no-grown-icon-without-animations.patch | Launcher: no grown icon when animations are off
 # The home screen follows auto-rotate by default on a square display, where its layout is the
 # same in every rotation. No upstream commit; written for this project.
-recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-square-display-rotates-home.patch | Launcher: let the home screen rotate on a square display
+recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-square-display-card-size.patch | Launcher: cards do not get small in a fast swipe on a square display
+recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-window-catches-up.patch | Launcher: the window catches up with the finger without a jump
+recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-square-display-short-fling.patch | Launcher: a swipe passes one or two cards on a square display
+recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-square-display-recents-upright.patch | Launcher: tilting does not turn the recent apps on a square display
+recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-q20-recents-pictures-ahead.patch | Launcher: a card does not turn white while its picture is read
 
 # Keyboard and trackpad in the system's own screens. The trackpad moves key focus; Android 12's
 # Settings kept its large header expanded over the rows that focus scrolled to and drew no mark
@@ -154,9 +158,15 @@ recommended | packages/apps/Trebuchet | patch | (own) | packages_apps_Trebuchet-
 recommended | frameworks/base | patch | (own) | frameworks_base-q20-settingslib-key-focus-header.patch | SettingsLib: collapse the header when focus moves by key
 recommended | frameworks/base | patch | (own) | frameworks_base-q20-keyguard-type-to-unlock.patch | Keyguard: type on a hardware keyboard to open the bouncer
 recommended | frameworks/base | patch | (own) | frameworks_base-q20-notification-row-keys.patch | SystemUI: Space, D and M on the notification that has focus
+recommended | frameworks/base | patch | (own) | frameworks_base-q20-volume-headphones-icon.patch | SystemUI: a headphones icon in the volume panel with a wired headset
+recommended | frameworks/base | patch | (own) | frameworks_base-q20-falsing-swipe-distance.patch | SystemUI: a quarter of the screen is enough for a swipe
+recommended | frameworks/base | patch | (own) | frameworks_base-q20-lock-icon-beside-clock.patch | SystemUI: the lock icon can be beside the clock
+recommended | frameworks/base | patch | (own) | frameworks_base-q20-gesture-bar-size.patch | SystemUI: the size of the gesture bar can be set
+recommended | frameworks/base | patch | (own) | frameworks_base-q20-quick-tiles-folded-labels.patch | SystemUI: no "On" left in the quick tiles folded from another page
 recommended | packages/apps/Settings | patch | (own) | packages_apps_Settings-q20-key-focus-header.patch | Settings: header out of the way when focus moves by key
 recommended | packages/apps/Settings | patch | (own) | packages_apps_Settings-q20-focus-ring.patch | Settings: ring around the row that has key focus
 recommended | packages/apps/Settings | patch | (own) | packages_apps_Settings-q20-homepage-type-ahead.patch | Settings: typing on the homepage moves focus to a row
+recommended | packages/apps/Settings | patch | (own) | packages_apps_Settings-q20-gesture-size-sensitivity.patch | Settings: bar size, unlock swipe and finer back sensitivity
 # LineageOS Gerrit change 512761 (open, not merged), code unchanged: a tap on a text field shows
 # the on-screen keyboard although a hardware keyboard is attached; the next hardware key hides
 # it. Held: on this phone every tap on a text field would bring the keyboard up.

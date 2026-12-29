@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-License-Identifier: Apache-2.0
+  Copyright The bb2droid Authors
+
+  BlackBerry Classic (Q20) and Q10: sizes in the framework.
+-->
+<resources>
+    <!-- The system icons in the status bar, as large as those in the SystemUI overlay; the original is 15dp. -->
+    <dimen name="status_bar_system_icon_size">19dp</dimen>
+</resources>

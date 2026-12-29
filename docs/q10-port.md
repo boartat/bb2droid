@@ -163,7 +163,7 @@ under BB10.
 - `gralloc-ion` refused YV12 buffers for the GPU, and H.264 playback failed with MediaCodec error 14. Allowing them
   fixed video in WebView and VideoView.
 - The SLIMbus interrupt fix, the GPS HAL, and the words from the kernel configuration.
-- Launcher patches for a square screen: the home screen may rotate, and no grown icon when animations are off.
+- Launcher patches for a square screen: the home screen and the recent apps stay upright, a swipe passes one or two cards, and no grown icon when animations are off.
 - A larger layout for 720x720 at density 256: 5 by 3 home grid, quick settings, PIN pad, one-line lock screen clock.
 
 ## Files that are left out, and where to find them

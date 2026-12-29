@@ -1,0 +1,231 @@
+From a2e2d7f6f439abe064299d3b6ea2c35f87df6093 Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 22:30:47 +0000
+Subject: [PATCH] Settings: bar size, unlock swipe and finer back sensitivity
+
+On the page of the gesture navigation. The back gesture has five steps, was
+three. No upstream commit; written for this project.
+
+Change-Id: Ia910f93ea3985bdad5f4175ac43eb919c6fe676b
+---
+ res/values-ko/cm_strings.xml                  |  8 +++
+ res/values/cm_arrays.xml                      |  9 +++
+ res/values/cm_strings.xml                     |  8 +++
+ res/xml/gesture_navigation_settings.xml       | 26 ++++++++
+ .../GestureNavigationSettingsFragment.java    | 63 +++++++++++++++----
+ 5 files changed, 102 insertions(+), 12 deletions(-)
+
+diff --git a/res/values-ko/cm_strings.xml b/res/values-ko/cm_strings.xml
+index 97e3359..3f21bf3 100644
+--- a/res/values-ko/cm_strings.xml
++++ b/res/values-ko/cm_strings.xml
+@@ -114,4 +114,12 @@
+     <string name="ambient_display_screen_off_udfps_title" product="device">지문 인식 센서를 길게 눌러 기기 잠금 해제</string>
+     <string name="ambient_display_screen_off_udfps_summary">화면을 켜고 잠금을 해제하려면, 화면 아래에 있는 지문 인식 센서를 길게 누르세요.</string>
+     <string name="storage_warning_internal">경고: 이 옵션은 제대로 작동하지 않거나 데이터 손실이 일어날 가능성이 있으므로 권장하지 않습니다!</string>
++
++    <!-- Gesture navigation: the size of the bar and the swipe on the lock screen -->
++    <string name="q20_nav_handle_category_title">내비게이션 바</string>
++    <string name="q20_nav_handle_size_title">막대 크기</string>
++    <string name="q20_size_small">작게</string>
++    <string name="q20_size_large">크게</string>
++    <string name="q20_unlock_swipe_category_title">잠금 화면</string>
++    <string name="q20_unlock_swipe_title">위로 쓸어 올리기 민감도</string>
+ </resources>
+diff --git a/res/values/cm_arrays.xml b/res/values/cm_arrays.xml
+index 32c93ce..071d4a6 100644
+--- a/res/values/cm_arrays.xml
++++ b/res/values/cm_arrays.xml
+@@ -36,4 +36,13 @@
+         <item>900000</item>
+         <item>1800000</item>
+     </string-array>
++
++    <!-- The width of the back gesture's edges relative to the default, one step of the slider each -->
++    <array name="config_q20_back_gesture_inset_scales">
++        <item>0.60</item>
++        <item>0.80</item>
++        <item>1.00</item>
++        <item>1.33</item>
++        <item>1.70</item>
++    </array>
+ </resources>
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index 3ea294b..09cce0c 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -200,4 +200,12 @@
+ 
+     <!-- Warning message for the sd card setup -->
+     <string name="storage_warning_internal">Warning: This option may not work properly or lead to data loss and is therefore not recommended!</string>
++
++    <!-- Gesture navigation: the size of the bar and the swipe on the lock screen -->
++    <string name="q20_nav_handle_category_title">Navigation bar</string>
++    <string name="q20_nav_handle_size_title">Size of the bar</string>
++    <string name="q20_size_small">Small</string>
++    <string name="q20_size_large">Large</string>
++    <string name="q20_unlock_swipe_category_title">Lock screen</string>
++    <string name="q20_unlock_swipe_title">Swipe up sensitivity</string>
+ </resources>
+diff --git a/res/xml/gesture_navigation_settings.xml b/res/xml/gesture_navigation_settings.xml
+index 3f7e1d6..fad0ca5 100644
+--- a/res/xml/gesture_navigation_settings.xml
++++ b/res/xml/gesture_navigation_settings.xml
+@@ -31,6 +31,19 @@
+         android:defaultValue="true"
+         lineage:requiresPackage="org.lineageos.overlay.customization.navbar.nohint" />
+ 
++    <PreferenceCategory
++        android:key="q20_nav_handle_category"
++        android:persistent="false"
++        android:title="@string/q20_nav_handle_category_title">
++
++        <com.android.settings.widget.LabeledSeekBarPreference
++            android:key="q20_nav_handle_scale"
++            android:title="@string/q20_nav_handle_size_title"
++            android:selectable="true"
++            settings:textStart="@string/q20_size_small"
++            settings:textEnd="@string/q20_size_large"/>
++    </PreferenceCategory>
++
+     <PreferenceCategory
+         android:key="assistant_gesture_category"
+         android:persistent="false"
+@@ -67,6 +80,19 @@
+             settings:textEnd="@string/high_label"/>
+     </PreferenceCategory>
+ 
++    <PreferenceCategory
++        android:key="q20_unlock_swipe_category"
++        android:persistent="false"
++        android:title="@string/q20_unlock_swipe_category_title">
++
++        <com.android.settings.widget.LabeledSeekBarPreference
++            android:key="q20_unlock_swipe_sensitivity"
++            android:title="@string/q20_unlock_swipe_title"
++            android:selectable="true"
++            settings:textStart="@string/low_label"
++            settings:textEnd="@string/high_label"/>
++    </PreferenceCategory>
++
+     <com.android.settingslib.widget.FooterPreference
+         android:key="gesture_navigation_settings_footer"
+         android:title="@string/back_sensitivity_dialog_message"
+diff --git a/src/com/android/settings/gestures/GestureNavigationSettingsFragment.java b/src/com/android/settings/gestures/GestureNavigationSettingsFragment.java
+index 15a6ade..f555178 100644
+--- a/src/com/android/settings/gestures/GestureNavigationSettingsFragment.java
++++ b/src/com/android/settings/gestures/GestureNavigationSettingsFragment.java
+@@ -21,9 +21,11 @@ import android.content.Context;
+ import android.content.res.Resources;
+ import android.content.res.TypedArray;
+ import android.os.Bundle;
++import android.provider.DeviceConfig;
+ import android.provider.Settings;
+ import android.view.WindowManager;
+ 
++import com.android.internal.config.sysui.SystemUiDeviceConfigFlags;
+ import com.android.settings.R;
+ import com.android.settings.dashboard.DashboardFragment;
+ import com.android.settings.search.BaseSearchIndexProvider;
+@@ -51,6 +53,15 @@ public class GestureNavigationSettingsFragment extends DashboardFragment {
+ 
+     private static final String NAVIGATION_BAR_HINT_KEY = "navigation_bar_hint";
+ 
++    // Read by NavigationHandle in SystemUI.
++    private static final String HANDLE_SIZE_KEY = "q20_nav_handle_scale";
++    private static final float[] HANDLE_SIZES = {0.5f, 0.75f, 1f, 1.25f};
++
++    // The part of the screen a swipe has to cover, read by DistanceClassifier in SystemUI.
++    private static final String UNLOCK_SWIPE_KEY = "q20_unlock_swipe_sensitivity";
++    private static final float[] UNLOCK_SWIPE_FRACTIONS = {0.5f, 0.35f, 0.25f, 0.18f, 0.12f};
++    private static final float UNLOCK_SWIPE_DEFAULT = 0.25f;
++
+     private WindowManager mWindowManager;
+     private BackGestureIndicatorView mIndicatorView;
+ 
+@@ -77,10 +88,12 @@ public class GestureNavigationSettingsFragment extends DashboardFragment {
+         mDefaultBackGestureInset = res.getDimensionPixelSize(
+                 com.android.internal.R.dimen.config_backGestureInset);
+         mBackGestureInsetScales = getFloatArray(res.obtainTypedArray(
+-                com.android.internal.R.array.config_backGestureInsetScales));
++                R.array.config_q20_back_gesture_inset_scales));
+ 
+         initSeekBarPreference(LEFT_EDGE_SEEKBAR_KEY);
+         initSeekBarPreference(RIGHT_EDGE_SEEKBAR_KEY);
++        initHandleSizePreference();
++        initUnlockSwipePreference();
+ 
+         boolean isTaskbarEnabled = LineageSettings.System.getInt(getContext().getContentResolver(),
+                 LineageSettings.System.ENABLE_TASKBAR, isTablet(getContext()) ? 1 : 0) == 1;
+@@ -128,6 +141,7 @@ public class GestureNavigationSettingsFragment extends DashboardFragment {
+ 
+     private void initSeekBarPreference(final String key) {
+         final LabeledSeekBarPreference pref = getPreferenceScreen().findPreference(key);
++        pref.setMax(mBackGestureInsetScales.length - 1);
+         pref.setContinuousUpdates(true);
+         pref.setHapticFeedbackMode(SeekBarPreference.HAPTIC_FEEDBACK_MODE_ON_TICKS);
+ 
+@@ -137,17 +151,7 @@ public class GestureNavigationSettingsFragment extends DashboardFragment {
+         final float initScale = Settings.Secure.getFloat(
+                 getContext().getContentResolver(), settingsKey, 1.0f);
+ 
+-        // Find the closest value to initScale
+-        float minDistance = Float.MAX_VALUE;
+-        int minDistanceIndex = -1;
+-        for (int i = 0; i < mBackGestureInsetScales.length; i++) {
+-            float d = Math.abs(mBackGestureInsetScales[i] - initScale);
+-            if (d < minDistance) {
+-                minDistance = d;
+-                minDistanceIndex = i;
+-            }
+-        }
+-        pref.setProgress(minDistanceIndex);
++        pref.setProgress(closestIndex(mBackGestureInsetScales, initScale));
+ 
+         pref.setOnPreferenceChangeListener((p, v) -> {
+             final int width = (int) (mDefaultBackGestureInset * mBackGestureInsetScales[(int) v]);
+@@ -163,6 +167,41 @@ public class GestureNavigationSettingsFragment extends DashboardFragment {
+         });
+     }
+ 
++    private void initHandleSizePreference() {
++        final LabeledSeekBarPreference pref = getPreferenceScreen().findPreference(HANDLE_SIZE_KEY);
++        pref.setMax(HANDLE_SIZES.length - 1);
++        pref.setContinuousUpdates(true);
++        pref.setHapticFeedbackMode(SeekBarPreference.HAPTIC_FEEDBACK_MODE_ON_TICKS);
++        pref.setProgress(closestIndex(HANDLE_SIZES, Settings.Secure.getFloat(
++                getContext().getContentResolver(), HANDLE_SIZE_KEY, 1f)));
++        pref.setOnPreferenceChangeListener((p, v) -> Settings.Secure.putFloat(
++                getContext().getContentResolver(), HANDLE_SIZE_KEY, HANDLE_SIZES[(int) v]));
++    }
++
++    private void initUnlockSwipePreference() {
++        final String flag = SystemUiDeviceConfigFlags
++                .BRIGHTLINE_FALSING_DISTANCE_SCREEN_FRACTION_MAX_DISTANCE;
++        final LabeledSeekBarPreference pref =
++                getPreferenceScreen().findPreference(UNLOCK_SWIPE_KEY);
++        pref.setMax(UNLOCK_SWIPE_FRACTIONS.length - 1);
++        pref.setHapticFeedbackMode(SeekBarPreference.HAPTIC_FEEDBACK_MODE_ON_TICKS);
++        pref.setProgress(closestIndex(UNLOCK_SWIPE_FRACTIONS, DeviceConfig.getFloat(
++                DeviceConfig.NAMESPACE_SYSTEMUI, flag, UNLOCK_SWIPE_DEFAULT)));
++        pref.setOnPreferenceChangeStopListener((p, v) -> DeviceConfig.setProperty(
++                DeviceConfig.NAMESPACE_SYSTEMUI, flag,
++                Float.toString(UNLOCK_SWIPE_FRACTIONS[(int) v]), false /* makeDefault */));
++    }
++
++    private static int closestIndex(float[] values, float value) {
++        int index = 0;
++        for (int i = 1; i < values.length; i++) {
++            if (Math.abs(values[i] - value) < Math.abs(values[index] - value)) {
++                index = i;
++            }
++        }
++        return index;
++    }
++
+     private static float[] getFloatArray(TypedArray array) {
+         int length = array.length();
+         float[] floatArray = new float[length];
+-- 
+2.25.1
+

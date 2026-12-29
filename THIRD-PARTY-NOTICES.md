@@ -426,6 +426,11 @@ It remains under its original licence.
   | "SystemUI: opaque scrim for the whole shade pull, by property" | bb2droid | written for this project | patch file `frameworks_base-q20-opaque-shade-scrim.patch` |
   | "WindowManager Jetpack: library paths as the build records them" | bb2droid | written for this project | patch file `frameworks_base-q20-window-library-paths.patch` |
   | "SettingsLib: collapse the header when focus moves by key" | bb2droid | written for this project | patch file `frameworks_base-q20-settingslib-key-focus-header.patch` |
+  | "SystemUI: a headphones icon in the volume panel with a wired headset" | bb2droid | written for this project | patch file `frameworks_base-q20-volume-headphones-icon.patch` |
+  | "SystemUI: a quarter of the screen is enough for a swipe" | bb2droid | written for this project | patch file `frameworks_base-q20-falsing-swipe-distance.patch` |
+  | "SystemUI: the lock icon can be beside the clock" | bb2droid | written for this project | patch file `frameworks_base-q20-lock-icon-beside-clock.patch` |
+  | "SystemUI: the size of the gesture bar can be set" | bb2droid | written for this project | patch file `frameworks_base-q20-gesture-bar-size.patch` |
+  | "SystemUI: no 'On' left in the quick tiles folded from another page" | bb2droid | written for this project | patch file `frameworks_base-q20-quick-tiles-folded-labels.patch` |
   | "Keyguard: type on a hardware keyboard to open the bouncer" | bb2droid | written for this project, for Android 12L, after the SableOS change "keyboard hint line and type-ahead on the lock screen" for the Zinwa Q25 (<https://github.com/aimindseye/zinwaq25-sableos>, `Apache-2.0`); no text taken, its hint line left out | patch file `frameworks_base-q20-keyguard-type-to-unlock.patch` |
   | "SystemUI: Space, D and M on the notification that has focus" | bb2droid | written for this project, for Android 12L, after the SableOS change "keyboard notification commands in the shade" (same repository); no text taken, its reply, snooze, channel and Hub keys left out | patch file `frameworks_base-q20-notification-row-keys.patch` |
 
@@ -492,9 +497,14 @@ It remains under its original licence.
   `android/patches/packages_apps_Trebuchet-q20-square-display-is-portrait.patch`, written
   for this project: a window with square bounds is not laid out as landscape;
   `android/patches/packages_apps_Trebuchet-q20-no-grown-icon-without-animations.patch` and
-  `android/patches/packages_apps_Trebuchet-q20-square-display-rotates-home.patch`, written
-  for this project: no transition with a grown icon while animations are off, and a home
-  screen that follows auto-rotate on a square display.
+  `android/patches/packages_apps_Trebuchet-q20-square-display-recents-upright.patch`, written
+  for this project: no transition with a grown icon while animations are off, and recent
+  apps that stay upright on a square display;
+  `android/patches/packages_apps_Trebuchet-q20-square-display-card-size.patch`,
+  `android/patches/packages_apps_Trebuchet-q20-window-catches-up.patch`,
+  `android/patches/packages_apps_Trebuchet-q20-square-display-short-fling.patch` and
+  `android/patches/packages_apps_Trebuchet-q20-recents-pictures-ahead.patch`, written
+  for this project: the size, the movement and the pictures of the cards in the recent apps.
 - **Upstream:** <https://github.com/LineageOS/android_packages_apps_Trebuchet>, branch
   `lineage-19.1` (commit `9b3b6b4040c9f007c11186c9b96efc729ac62df4`).
 - **Licence:** `Apache-2.0`, <https://www.apache.org/licenses/LICENSE-2.0> (`NOTICE`).
@@ -541,7 +551,7 @@ It remains under its original licence.
 
 ### B8. Settings (`packages/apps/Settings`)
 
-- **Purpose here:** three patches written for this project, for a phone that is moved
+- **Purpose here:** four patches written for this project, for a phone that is moved
   through with a trackpad and a hardware keyboard:
   `android/patches/packages_apps_Settings-q20-key-focus-header.patch` (the header gets out of
   the way when focus moves by key),
@@ -551,7 +561,9 @@ It remains under its original licence.
   homepage moves focus to a row). The focus ring and the type-ahead follow two changes of
   SableOS for the Zinwa Q25, "Settings-wide Sable focus ring" and "keyboard type-ahead on the
   Settings homepage" (<https://github.com/aimindseye/zinwaq25-sableos>, `Apache-2.0`); they were written anew for
-  Android 12L and no text was taken.
+  Android 12L and no text was taken. The fourth is
+  `android/patches/packages_apps_Settings-q20-gesture-size-sensitivity.patch` (settings for the
+  gesture bar's size, the unlock swipe and the back gesture).
 - **Upstream:** the project `packages/apps/Settings` of the LineageOS 19.1 source tree (C1).
 - **Licence:** `Apache-2.0`, <https://www.apache.org/licenses/LICENSE-2.0>. The files the
   patches add carry that identifier.

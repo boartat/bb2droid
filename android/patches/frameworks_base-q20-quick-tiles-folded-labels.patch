@@ -1,0 +1,80 @@
+From a171fb4f38ee762ae35e7234ef0fb922b7c9b0e1 Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 23:40:11 +0000
+Subject: [PATCH] SystemUI: no "On" left in the quick tiles folded from another
+ page
+
+The folded quick tiles have one line of text.  Showing the second page of
+the quick settings made their second lines opaque, and only the first
+page's animator hides them, so folding the panel from the second page
+left "On" or "Off" in the tiles.
+---
+ .../src/com/android/systemui/qs/QSAnimator.java | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/QSAnimator.java b/packages/SystemUI/src/com/android/systemui/qs/QSAnimator.java
+index 44d5e21e6354..b08e9de73add 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/QSAnimator.java
++++ b/packages/SystemUI/src/com/android/systemui/qs/QSAnimator.java
+@@ -74,6 +74,7 @@ public class QSAnimator implements Callback, PageListener, Listener, OnLayoutCha
+      * to prevent overlapping of semi transparent views
+      */
+     private final ArrayList<View> mAnimatedQsViews = new ArrayList<>();
++    private final ArrayList<View> mQuickTileSecondaryLabels = new ArrayList<>();
+     private final QuickQSPanel mQuickQsPanel;
+     private final QSPanelController mQsPanelController;
+     private final QuickQSPanelController mQuickQSPanelController;
+@@ -262,6 +263,7 @@ public class QSAnimator implements Callback, PageListener, Listener, OnLayoutCha
+ 
+         clearAnimationState();
+         mAllViews.clear();
++        mQuickTileSecondaryLabels.clear();
+         mAnimatedQsViews.clear();
+         mQQSTileHeightAnimator = null;
+         mOtherTilesExpandAnimator = null;
+@@ -363,6 +365,7 @@ public class QSAnimator implements Callback, PageListener, Listener, OnLayoutCha
+                     mAnimatedQsViews.add(tileView);
+                     mAllViews.add(quickTileView);
+                     mAllViews.add(quickTileView.getSecondaryLabel());
++                    mQuickTileSecondaryLabels.add(quickTileView.getSecondaryLabel());
+                 } else if (mFullRows && isIconInAnimatedRow(count)) {
+ 
+                     firstPageBuilder.addFloat(tileView, "translationY", -heightDiff, 0);
+@@ -555,6 +558,7 @@ public class QSAnimator implements Callback, PageListener, Listener, OnLayoutCha
+                 mOtherTilesExpandAnimator.setPosition(position);
+             }
+         } else {
++            hideQuickTileSecondaryLabels();
+             mNonfirstPageAnimator.setPosition(position);
+             mNonfirstPageDelayedAnimator.setPosition(position);
+         }
+@@ -594,6 +598,18 @@ public class QSAnimator implements Callback, PageListener, Listener, OnLayoutCha
+         }
+     }
+ 
++    /**
++     * The second lines of the quick tiles show only while the first page unfolds from them.
++     * clearAnimationState() makes every view opaque when another page is shown, and only the first
++     * page's animator hid these again: folded from another page, the tiles kept their "On".
++     */
++    private void hideQuickTileSecondaryLabels() {
++        final int N = mQuickTileSecondaryLabels.size();
++        for (int i = 0; i < N; i++) {
++            mQuickTileSecondaryLabels.get(i).setAlpha(0);
++        }
++    }
++
+     private void clearAnimationState() {
+         final int N = mAllViews.size();
+         mQuickQsPanel.setAlpha(0);
+@@ -608,6 +624,7 @@ public class QSAnimator implements Callback, PageListener, Listener, OnLayoutCha
+                 ((SideLabelTileLayout) v).setClipToPadding(false);
+             }
+         }
++        hideQuickTileSecondaryLabels();
+         if (mQQSTileHeightAnimator != null) {
+             mQQSTileHeightAnimator.resetViewsHeights();
+         }
+-- 
+2.25.1
+

@@ -1,0 +1,80 @@
+From a0ca3513d17215e2941f2acd28123a661bbdf5bf Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 22:19:12 +0000
+Subject: [PATCH] SystemUI: the lock icon can be beside the clock
+
+On a square screen the notification shelf covers the icon at the bottom.
+Off by default: lock_icon_side_margin_top is 0. No upstream commit; written
+for this project.
+---
+ packages/SystemUI/res/values/dimens.xml         |  3 +++
+ .../keyguard/LockIconViewController.java        | 17 ++++++++++++++++-
+ 2 files changed, 19 insertions(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/res/values/dimens.xml b/packages/SystemUI/res/values/dimens.xml
+index 79246750afbf..ccbd83944e32 100644
+--- a/packages/SystemUI/res/values/dimens.xml
++++ b/packages/SystemUI/res/values/dimens.xml
+@@ -698,6 +698,9 @@
+ 
+     <dimen name="keyguard_indication_margin_bottom">32dp</dimen>
+     <dimen name="lock_icon_margin_bottom">110dp</dimen>
++    <!-- More than 0: the lock icon is beside the clock, this far from the top, not at the bottom. -->
++    <dimen name="lock_icon_side_margin_top">0dp</dimen>
++    <dimen name="lock_icon_side_margin_end">12dp</dimen>
+     <dimen name="ambient_indication_margin_bottom">71dp</dimen>
+ 
+ 
+diff --git a/packages/SystemUI/src/com/android/keyguard/LockIconViewController.java b/packages/SystemUI/src/com/android/keyguard/LockIconViewController.java
+index cc452c6f3b79..96c054ffcdd2 100644
+--- a/packages/SystemUI/src/com/android/keyguard/LockIconViewController.java
++++ b/packages/SystemUI/src/com/android/keyguard/LockIconViewController.java
+@@ -130,6 +130,8 @@ public class LockIconViewController extends ViewController<LockIconView> impleme
+     private float mHeightPixels;
+     private float mWidthPixels;
+     private int mBottomPaddingPx;
++    private int mSideMarginTopPx;
++    private int mSideMarginEndPx;
+ 
+     private boolean mShowUnlockIcon;
+     private boolean mShowLockIcon;
+@@ -230,8 +232,14 @@ public class LockIconViewController extends ViewController<LockIconView> impleme
+         }
+     }
+ 
++    /** Whether the icon is at the end of the screen beside the clock: for low screens. */
++    private boolean isBesideClock() {
++        return !mUdfpsSupported && mSideMarginTopPx > 0;
++    }
++
+     public float getTop() {
+-        return mView.getLocationTop();
++        // 0: the icon takes no room below the notifications.
++        return isBesideClock() ? 0 : mView.getLocationTop();
+     }
+ 
+     /**
+@@ -340,6 +348,8 @@ public class LockIconViewController extends ViewController<LockIconView> impleme
+         mWidthPixels = bounds.right;
+         mHeightPixels = bounds.bottom;
+         mBottomPaddingPx = getResources().getDimensionPixelSize(R.dimen.lock_icon_margin_bottom);
++        mSideMarginTopPx = getResources().getDimensionPixelSize(R.dimen.lock_icon_side_margin_top);
++        mSideMarginEndPx = getResources().getDimensionPixelSize(R.dimen.lock_icon_side_margin_end);
+ 
+         mUnlockedLabel = mView.getContext().getResources().getString(
+                 R.string.accessibility_unlock_button);
+@@ -355,6 +365,11 @@ public class LockIconViewController extends ViewController<LockIconView> impleme
+             final SensorLocationInternal location = props.getLocation();
+             mView.setCenterLocation(new PointF(location.sensorLocationX, location.sensorLocationY),
+                     location.sensorRadius);
++        } else if (isBesideClock()) {
++            mView.setCenterLocation(
++                    new PointF(mWidthPixels - mSideMarginEndPx - sLockIconRadiusPx,
++                        mSideMarginTopPx + sLockIconRadiusPx),
++                        sLockIconRadiusPx);
+         } else {
+             mView.setCenterLocation(
+                     new PointF(mWidthPixels / 2,
+-- 
+2.25.1
+

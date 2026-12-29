@@ -1,0 +1,84 @@
+From 3eee53e0a4b306f7db48aa16c310379e5c04fa2c Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 22:55:42 +0000
+Subject: [PATCH] ARM: msm: Q20: notice the charger plug at once
+
+Android heard of the charger from a poll every 10 s.  A plug pulled and put
+back between two polls was not seen at all: no charging sound or animation.
+Read the charger's real-time status twice a second (once with the screen
+off) and do the poll at once when the plug changed.
+---
+ arch/arm/mach-msm/board-q20-batt.c | 52 +++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 51 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm/mach-msm/board-q20-batt.c b/arch/arm/mach-msm/board-q20-batt.c
+index bfed260..33556f3 100644
+--- a/arch/arm/mach-msm/board-q20-batt.c
++++ b/arch/arm/mach-msm/board-q20-batt.c
+@@ -2139,6 +2139,53 @@ static void q20b_work_fn(struct work_struct *w)
+ 	queue_delayed_work(q20b_wq, &q20b_work, q20_so_s(Q20_SO_BATT, q20b_poll_s) * HZ);
+ }
+ 
++/*
++ * The charger's plug, twice a second (once with the screen off).  The poll
++ * above comes every 10 s, later with the screen off: Android heard of the
++ * plug that much later, and not at all when it was out and in again between
++ * two polls.  This reads the real-time status only and has the poll done at
++ * once when USBIN_VALID changed.  About two seconds later the status is
++ * worked out again without the charge control's step: the charger needs a
++ * moment to start.
++ */
++static void q20b_plug_work_fn(struct work_struct *w);
++static DECLARE_DELAYED_WORK(q20b_plug_work, q20b_plug_work_fn);
++static bool q20b_plug_known, q20b_plug_last;
++static int q20b_plug_again;
++
++static void q20b_plug_work_fn(struct work_struct *w)
++{
++	bool changed = false, again = false;
++	u8 rt[4];
++
++	mutex_lock(&q20b_lock);
++	if (!q20p_read_rt(rt)) {
++		bool in = !!(rt[0] & BIT(7));	/* Q20P_USBIN_VALID */
++
++		changed = q20b_plug_known && in != q20b_plug_last;
++		q20b_plug_known = true;
++		q20b_plug_last = in;
++		if (changed) {
++			q20b_plug_again = 4;
++		} else if (q20b_plug_again && !--q20b_plug_again) {
++			memcpy(q20p.rt, rt, sizeof(rt));
++			q20p.rt_ok = true;
++			q20b_view_update();
++			again = true;
++		}
++	}
++	mutex_unlock(&q20b_lock);
++	if (again && q20b_psy_up)
++		q20b_report();
++	if (changed) {
++		pr_info("q20: batt: charger plug %s\n", q20b_plug_last ? "in" : "out");
++		cancel_delayed_work(&q20b_work);
++		queue_delayed_work(q20b_wq, &q20b_work, 0);
++	}
++	queue_delayed_work(q20b_wq, &q20b_plug_work,
++			   q20_so_s(Q20_SO_BATT, 10) > 10 ? HZ : HZ / 2);
++}
++
+ static void q20t_work_fn(struct work_struct *w)
+ {
+ 	mutex_lock(&q20b_lock);
+@@ -2611,8 +2658,11 @@ static int __init q20b_init(void)
+ 		q20t_tz_register();
+ 	if (!proc_create("q20_batt", S_IRUSR | S_IWUSR, NULL, &q20b_proc_fops))
+ 		pr_err("q20: batt: no /proc/q20_batt\n");
+-	if (q20b_on)
++	if (q20b_on) {
+ 		queue_delayed_work(q20b_wq, &q20b_work, q20b_poll_s * HZ);
++		if (q20b_rt && q20b_ssbi)
++			queue_delayed_work(q20b_wq, &q20b_plug_work, HZ);
++	}
+ 	if (q20t_mode != Q20T_OFF)
+ 		queue_delayed_work(q20b_wq, &q20t_work,
+ 				   msecs_to_jiffies(Q20T_PERIOD_MS));
