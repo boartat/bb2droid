@@ -80,10 +80,11 @@ restart.
 
 ## New in 0.2.2
 
-Phones on which BB10 stores the images in many pieces can be installed: up to 8,192 pieces instead of 256. The whole list is in
+Phones with fragmented storage can be installed: up to 8,192 extents instead of 256. The whole list is in
 the [release notes](devices/classic/boot/naples-release-notes.md#new-in-022).
 
-이미지가 여러 조각으로 나뉘어 저장되는 폰에도 설치할 수 있습니다. 한도가 256조각에서 **8,192조각**으로 늘어, 1,682조각으로 제보된 폰도 한도 안입니다.
+저장 공간이 단편화(fragmentation)된 폰에도 설치할 수 있습니다. 한도가 익스텐트(extent) 256개에서 **8,192개**로 늘었습니다. 1,682개로 제보된 폰도
+한도 안이지만, 그런 실제 폰에서는 아직 확인하지 못했습니다.
 
 ## New in 0.2.1
 
@@ -205,7 +206,7 @@ You may change Naples and publish your own ROM. Please keep the credit of everyo
 
 | What you use | Credit |
 |---|---|
-| **The Q10 port:** kernel patches 0158 to 0172, display, touch and keyboard, cameras, headset jack, NFC, GPS, battery, the changes for the square display, images in many pieces, the Naples installer | **Naples by [boartat](https://github.com/boartat/bb2droid)** |
+| **The Q10 port:** kernel patches 0158 to 0172, display, touch and keyboard, cameras, headset jack, NFC, GPS, battery, the changes for the square display, fragmented storage, the Naples installer | **Naples by [boartat](https://github.com/boartat/bb2droid)** |
 | The handoff from BB10 to Linux, the kernel work and the base of everything | [bb2droid by meowingwhitey](https://github.com/meowingwhitey/bb2droid) |
 | Android on the internal storage | [giannoccarol](https://github.com/giannoccarol/bb2droid) |
 

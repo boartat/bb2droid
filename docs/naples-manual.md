@@ -52,25 +52,38 @@ To see a file's SHA-256: `certutil -hashfile <file> SHA256` on Windows, `shasum 
 
 ## Joining the images
 
-BB10 stores a large file in several pieces, and how many differs from phone to phone: 93 on one Q10, 1,682 on another.
+BB10 can store a large file in several separate ranges of the internal storage. One continuous range is an **extent**, and a file
+spread over many of them is **fragmented**. The number of extents differs from phone to phone.
 **You do not have to join anything.** It happens by itself:
 
 1. The installer makes the five image files in `/var/bb2droid/emmc` on the phone.
-2. [`emmc-map`](../bb10/emmc-map/README.md) on the phone lists where each piece is, and the installer puts that map into the
+2. [`emmc-map`](../bb10/emmc-map/README.md) on the phone lists where each extent is, and the installer puts that map into the
    boot file.
-3. When Android starts, `q20-emmc-init` reads the map and joins the pieces into one disk each with Linux's
+3. When Android starts, `q20-emmc-init` reads the map and joins the extents into one disk each with Linux's
    [dm-linear](https://docs.kernel.org/admin-guide/device-mapper/linear.html) (official documentation). No file is moved or
    written again.
 
-| Naples version | Pieces it can take |
+| Naples version | Extents it can take (five files together) |
 |---|---|
 | up to 0.2.1 | 256. With more, the installation stops or Android does not start |
 | 0.2.2 on | 8,192, of which 4,096 for the files Android writes (userdata, marker) |
 
-The number is in the log of the installation: `The image files lie in 1682 pieces of the internal storage.` The log is in
+The number is in the log of the installation: `The image files lie in 1682 pieces of the internal storage.` (`pieces` are extents). The log is in
 `.config/bb2droid/logs` in your home folder, and its name begins with `easy-`. Over the limit, the installer stops before the
-images are sent and says why. 1,682 and 8,192 pieces were tested on a computer; **a phone with that many has not been tried
-yet.**
+images are sent and says why.
+
+Two Q10s are known so far:
+
+| Q10 | Extents | Result |
+|---|---|---|
+| Tested phone, first installation (2026-12-28) | 93 | Android started |
+| Tested phone, 0.2.2 and 0.2.3 (2026-12-31) | 78 | Android started |
+| Reported phone, rooted and hardly used, 0.2.1 (2026-12-30) | 1,682 | Installation refused, over the limit of 256 |
+
+1,682 and 8,192 extents passed on a computer with the real `q20-emmc-init` and device mapper, so we expect 0.2.2 and later to
+install on the reported phone. **It has not been confirmed on a phone with that many extents.** Why that phone was so fragmented is
+not known. It had hardly been used, so running the autoloader again may not lower the number, and it erases the phone: install 0.2.2
+or later instead.
 
 ## When the installer does not work
 
@@ -174,7 +187,7 @@ writer() { step stage; cat $P/common.sh $P/emmc.sh > emmc.sh; put emmc.sh emmc.s
 | 4 | Make the five files | `writer` → `step emmc-begin <system sha256> <vendor sha256> 4294967296` → `emmc create system 3221225472`, `vendor 268435456`, `userdata 4294967296`, `firmware 3145728`, `marker 1048576` |
 | 5 | Send the images | `send system release/system.img 3072` → `send vendor vendor-gpu.img 256` → `emmc marker write` → `emmc zero userdata 0 1` → `step emmc-done <system> <vendor> 4294967296 none` |
 | 6 | Wi-Fi and Bluetooth files | `writer` → `fw compose …` (below) → `step fw-begin <header> <area>` → `emmc area <area>` → `step fw-done <header> <area>` |
-| 7 | Map of the pieces | `writer` → `emmc map` → `$=SH cat $STG/emmc.map > emmc.map` → `step emmc-done <system> <vendor> 4294967296 <sha256 of the map>` |
+| 7 | Extent map | `writer` → `emmc map` → `$=SH cat $STG/emmc.map > emmc.map` → `step emmc-done <system> <vendor> 4294967296 <sha256 of the map>` |
 | 8 | Boot file | Fill in the map (below) → `step stage` → `put` `boot.bundle`, `emmc.map` and `manifest` → `step pre-files …` → `$=SH sh -s bundle < bb10/boot-chooser/device-install.sh` → `step done-files …` → `step storage emmc` |
 | 9 | Boot Chooser app | `step stage` → `put` `boot-chooser.bar` and `manifest` → `$=SH sh -s app < bb10/boot-chooser/device-install.sh` → `step app-record` |
 | 10 | Finish | `step finish` → `step chooser-check` → `step unlock` |

@@ -50,24 +50,36 @@ SHA-256은 Windows에서 `certutil -hashfile 파일이름 SHA256`, Mac에서 `sh
 
 ## 이미지 합치기
 
-BB10은 큰 파일을 저장할 때 여러 조각으로 나누어 놓습니다. 조각 수는 폰마다 다릅니다. 같은 Q10인데 한 대는 93개, 다른 한 대는
-1,682개였습니다. **사용자가 합칠 필요는 없습니다.** 다음 순서로 저절로 됩니다.
+BB10은 큰 파일을 내장 저장소의 여러 구간에 나누어 저장할 수 있습니다. 연속된 구간 하나를 **익스텐트(extent)**라고 하고, 파일이 여러 익스텐트로
+흩어진 상태를 **단편화(fragmentation)**라고 합니다. 익스텐트 수는 폰마다 다릅니다. **사용자가 합칠 필요는 없습니다.** 다음 순서로 저절로 됩니다.
 
 1. 설치 프로그램이 폰의 `/var/bb2droid/emmc`에 이미지 파일 5개를 만듭니다.
-2. 폰의 [`emmc-map`](../bb10/emmc-map/README.md)이 각 조각의 위치를 적은 지도를 만들고, 설치 프로그램이 그 지도를 부팅 파일에
+2. 폰의 [`emmc-map`](../bb10/emmc-map/README.md)이 각 익스텐트의 위치를 적은 지도(extent map)를 만들고, 설치 프로그램이 그 지도를 부팅 파일에
    넣습니다.
 3. 안드로이드를 켤 때 `q20-emmc-init`이 지도를 읽고, 리눅스의
-   [dm-linear](https://docs.kernel.org/admin-guide/device-mapper/linear.html)(공식 문서, 영어)로 조각을 이어 하나의 디스크처럼
+   [dm-linear](https://docs.kernel.org/admin-guide/device-mapper/linear.html)(공식 문서, 영어)로 익스텐트를 이어 하나의 디스크처럼
    만듭니다. 파일을 옮기거나 다시 쓰지 않습니다.
 
-| Naples 버전 | 다룰 수 있는 조각 수 |
+| Naples 버전 | 다룰 수 있는 익스텐트 수 (파일 5개 합계) |
 |---|---|
 | 0.2.1까지 | 256개. 넘으면 설치가 멈추거나 안드로이드가 켜지지 않습니다 |
 | 0.2.2부터 | 8,192개. 그중 안드로이드가 쓰는 파일(userdata, marker)은 4,096개 |
 
-조각 수는 설치 기록 파일에 `The image files lie in 1682 pieces of the internal storage.`처럼 남습니다. 기록 파일은 홈 폴더의
+익스텐트 수는 설치 기록 파일에 `The image files lie in 1682 pieces of the internal storage.`처럼 남습니다(`pieces`가 익스텐트입니다). 기록 파일은 홈 폴더의
 `.config/bb2droid/logs`에 있고 이름이 `easy-`로 시작합니다. 한도를 넘으면 이미지를 보내기 전에
-멈추고 이유를 알려 줍니다. 1,682개와 8,192개는 컴퓨터에서 시험했고, **조각이 많은 실제 폰에서는 아직 확인하지 못했습니다.**
+멈추고 이유를 알려 줍니다.
+
+지금까지 확인한 Q10은 두 대입니다.
+
+| Q10 | 익스텐트 수 | 결과 |
+|---|---|---|
+| 시험한 폰, 첫 설치 (2026-12-28) | 93개 | 안드로이드 켜짐 |
+| 시험한 폰, 0.2.2와 0.2.3 (2026-12-31) | 78개 | 안드로이드 켜짐 |
+| 제보된 폰, 루팅 후 거의 쓰지 않음, 0.2.1 (2026-12-30) | 1,682개 | 한도 256개를 넘어 설치 거부 |
+
+1,682개와 8,192개는 컴퓨터에서 실제 `q20-emmc-init`과 device mapper로 시험해 통과했습니다. 그래서 제보된 폰도 0.2.2 이상에서는 설치될 것으로 봅니다.
+다만 **익스텐트가 그렇게 많은 실제 폰에서는 아직 확인하지 못했습니다.** 제보된 폰이 왜 그렇게 단편화되었는지는 모릅니다. 거의 쓰지 않은 폰이었으므로
+오토로더(autoloader)로 다시 밀어도 줄어든다는 보장이 없습니다. 자료도 모두 지워지니, 밀지 말고 0.2.2 이상으로 설치합니다.
 
 ## 설치 프로그램이 안 될 때
 
@@ -168,7 +180,7 @@ writer() { step stage; cat $P/common.sh $P/emmc.sh > emmc.sh; put emmc.sh emmc.s
 | 4 | 파일 5개 만들기 | `writer` → `step emmc-begin <system sha256> <vendor sha256> 4294967296` → `emmc create system 3221225472`, `vendor 268435456`, `userdata 4294967296`, `firmware 3145728`, `marker 1048576` |
 | 5 | 이미지 보내기 | `send system release/system.img 3072` → `send vendor vendor-gpu.img 256` → `emmc marker write` → `emmc zero userdata 0 1` → `step emmc-done <system> <vendor> 4294967296 none` |
 | 6 | Wi-Fi·블루투스 파일 | `writer` → `fw compose …`(아래) → `step fw-begin <header> <area>` → `emmc area <area>` → `step fw-done <header> <area>` |
-| 7 | 조각 지도 | `writer` → `emmc map` → `$=SH cat $STG/emmc.map > emmc.map` → `step emmc-done <system> <vendor> 4294967296 <지도 sha256>` |
+| 7 | 익스텐트 지도(extent map) | `writer` → `emmc map` → `$=SH cat $STG/emmc.map > emmc.map` → `step emmc-done <system> <vendor> 4294967296 <지도 sha256>` |
 | 8 | 부팅 파일 | 지도를 넣고(아래) `step stage` → `boot.bundle`, `emmc.map`, `manifest`를 `put` → `step pre-files …` → `$=SH sh -s bundle < bb10/boot-chooser/device-install.sh` → `step done-files …` → `step storage emmc` |
 | 9 | Boot Chooser 앱 | `step stage` → `boot-chooser.bar`, `manifest`를 `put` → `$=SH sh -s app < bb10/boot-chooser/device-install.sh` → `step app-record` |
 | 10 | 마무리 | `step finish` → `step chooser-check` → `step unlock` |
@@ -181,7 +193,7 @@ writer() { step stage; cat $P/common.sh $P/emmc.sh > emmc.sh; put emmc.sh emmc.s
   `app.dname=…`과 `app.pkgid=…`를 더합니다.
 - 4번과 5번의 `<system>`, `<vendor>`는 보내는 이미지의 SHA-256입니다. vendor는 드라이버를 합친 파일의 값입니다.
 
-5번에서 이미지는 64MiB씩 보내고, 폰이 다시 읽어 SHA-256을 비교합니다. 끊기면 그 조각부터 다시 보냅니다.
+5번에서 이미지는 64MiB씩 보내고, 폰이 다시 읽어 SHA-256을 비교합니다. 끊기면 그 64MiB 구간부터 다시 보냅니다.
 
 ```sh
 send() {  # send system release/system.img 3072

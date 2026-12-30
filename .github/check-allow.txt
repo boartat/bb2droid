@@ -89,11 +89,11 @@ docs/research/emmc.md missing-path 1
 devices/classic/android/device/q10camera/res/values/values.xml hangul 3
 devices/classic/android/device/q10camera/src/org/q10/camera/MainActivity.java hangul 273
 docs/naples-root.ko.md hangul 1517
-docs/naples-install.ko.md hangul 4706
-devices/classic/boot/naples-release-notes.md hangul 598
-README.md hangul 691
+docs/naples-install.ko.md hangul 4737
+devices/classic/boot/naples-release-notes.md hangul 785
+README.md hangul 704
 docs/naples-install.md hangul 3
-docs/naples-manual.ko.md hangul 2289
+docs/naples-manual.ko.md hangul 2528
 docs/naples-manual.md hangul 3
 installer/lib/easy.py hangul 1360
 installer/macos/install-naples.command hangul 92

@@ -210,7 +210,7 @@ normal.
 | "Drag the key file …" | Drag `id_rsa4x` into the window and press Enter. A file that ends in `.pub` is the public key and does not work |
 | "This phone is not rooted with AutoRoot yet" | Open BlackBerry World and look for the message that the rooting is complete. If none comes, repeat step 1 |
 | "There is not enough free space on the phone" | Delete photos, videos or apps in BB10 until 9 GB are free |
-| "BB10 stores the image files in too many pieces" | Up to 0.2.1 the limit was 256 pieces. Since 0.2.2 it is **8,192**, so install the newest version. The phone reported with 1,682 pieces is within it |
+| "BB10 stores the image files in too many pieces" | The storage is fragmented. Up to 0.2.1 the limit was 256 extents (the separate ranges a file lies in). Since 0.2.2 it is **8,192**, so install the newest version. There is no need to run the autoloader again. [Numbers of the tested phone](naples-manual.md#joining-the-images) |
 | "The graphics driver could not be downloaded" | Check the internet connection, or [download it yourself](naples-manual.md#graphics-driver) |
 | "A downloaded file is damaged or missing" | Unzip again. If that does not help, download the zip again |
 | Python is missing | Install it as the window says, then open the installer again |
