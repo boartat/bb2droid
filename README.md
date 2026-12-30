@@ -14,6 +14,8 @@ bb2droid의 Q10 포팅 버전입니다. 안드로이드 12L, 리니지os 기반�
 
 **소스와 설치 파일까지 전부 공개한 첫 사례입니다.** (2026년 12월 29일 기준)
 
+**최초 공개:** 소스 2026년 12월 28일, 설치 파일([0.2.0](https://github.com/boartat/bb2droid/releases/tag/v0.2.0-naples)) 2026년 12월 29일 (한국 시간)
+
 **[Naples 0.2.3 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.3-naples)** ·
 **[초보자용 설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)** ·
 **[개발자용 문서: 드라이버 합치기, 수동 설치](docs/naples-manual.ko.md)** ·
@@ -42,6 +44,8 @@ as the original's were, and **we recommend the help of an LLM for the installati
 
 **As far as I know, this is the first public release, with source code and install files, of Android running on the original
 hardware of the Q10** (as of 29 December 2026).
+
+**First published:** source code on 28 December 2026, install files ([0.2.0](https://github.com/boartat/bb2droid/releases/tag/v0.2.0-naples)) on 29 December 2026 (Korean time).
 
 **[Download Naples 0.2.3](https://github.com/boartat/bb2droid/releases/tag/v0.2.3-naples)** ·
 **[Beginner's guide](docs/naples-install.md)** · **[For developers: driver, installing by hand](docs/naples-manual.md)** ·
