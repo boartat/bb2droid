@@ -93,7 +93,7 @@ docs/naples-install.ko.md hangul 1625
 devices/classic/boot/naples-release-notes.md hangul 61
 README.md hangul 351
 docs/naples-install.md hangul 3
-docs/naples-manual.ko.md hangul 945
+docs/naples-manual.ko.md hangul 969
 docs/naples-manual.md hangul 3
 installer/lib/easy.py hangul 1360
 installer/macos/install-naples.command hangul 92

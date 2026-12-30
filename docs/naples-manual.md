@@ -64,8 +64,8 @@ BB10 stores a large file in several pieces, and how many differs from phone to p
 | up to 0.2.1 | 256. With more, the installation stops or Android does not start |
 | the next one on | 8,192, of which 4,096 for the files Android writes (userdata, marker) |
 
-The installer window shows the number: `The image files lie in 1682 pieces of the internal storage.` Over the limit, it stops
-before the images are sent and says why. 1,682 and 8,192 pieces were tested on a computer; **a phone with that many has not
+The number is in the log of the installation: `The image files lie in 1682 pieces of the internal storage.` The log is in
+`.config/bb2droid/logs` in your home folder, and its name begins with `easy-`. Over the limit, the installer stops before the images are sent and says why. 1,682 and 8,192 pieces were tested on a computer; **a phone with that many has not
 been tried yet.**
 
 ## Installing
