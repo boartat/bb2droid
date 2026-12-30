@@ -3,7 +3,7 @@
 
 # Naples 설치 설명서
 
-[English](naples-install.md)
+[English](naples-install.md) · [드라이버와 이미지 합치기를 직접 확인하기](naples-manual.ko.md)
 
 블랙베리 Q10에 안드로이드 12L(LineageOS 19.1)을 추가합니다. BB10은 지워지지 않고 함께 남습니다.
 

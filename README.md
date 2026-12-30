@@ -10,7 +10,8 @@ bb2droid의 Q10 포팅 버전입니다. 안드로이드 12L, 리니지os 기반�
 **소스와 설치 파일까지 전부 공개한 첫 사례입니다.** (2026년 12월 29일 기준)
 
 **[Naples 0.2.1 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.1-naples)** ·
-**[설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)**
+**[설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)** ·
+**[드라이버·이미지 합치기 안내](docs/naples-manual.ko.md)**
 
 작성자는 BlackBerry Limited와 어떠한 제휴, 보증, 협력관계도 없는 개인입니다. 이 저장소의 모든 코드, 문서 및 하드웨어 정보는
 연구 및 교육 목적으로 무료로 배포되며, 어떠한 형태의 보증 없이 있는 그대로 제공됩니다. 
@@ -27,7 +28,8 @@ original project. Its code and documentation were written with a large language 
 hardware of the Q10** (as of 29 December 2026).
 
 **[Download Naples 0.2.1](https://github.com/boartat/bb2droid/releases/tag/v0.2.1-naples)** ·
-**[Installation guide](docs/naples-install.md)** · **[What was found on the Q10](docs/q10-port.md)**
+**[Installation guide](docs/naples-install.md)** · **[Driver and images, part by part](docs/naples-manual.md)** ·
+**[What was found on the Q10](docs/q10-port.md)**
 
 The phone still starts BlackBerry 10. A program under BB10 then stops it and hands the phone to Linux, and Android starts
 from files in BB10's own data partition. The bootloader stays locked, no microSD card is needed, and a restart brings BB10

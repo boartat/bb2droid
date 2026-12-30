@@ -3,7 +3,7 @@
 
 # Installing Naples
 
-[한국어](naples-install.ko.md)
+[한국어](naples-install.ko.md) · [The driver and the joining of the images, part by part](naples-manual.md)
 
 Naples adds Android 12L (LineageOS 19.1) to a BlackBerry Q10. BB10 is not erased and stays beside it.
 
