@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Copyright The bb2droid Authors */
+/* Copyright 2026 boartat (Q10 port) */
 /*
  * BlackBerry Q10: the camera's I2C bus (GSBI4, TLMM 20/21) as adapter 4.
  * The code of board-q20-camera.c with BB10's 400 kHz.  Stays loaded (no exit).

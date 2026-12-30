@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Copyright The bb2droid Authors */
+/* Copyright 2026 boartat (Q10 port) */
 /*
  * BlackBerry Q10: camera capture (loadable).  YUV 4:2:2 frames of the Samsung
  * M9MO camera processor (both cameras) into memory, as V4L2 capture nodes and

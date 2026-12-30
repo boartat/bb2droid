@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /* Copyright The bb2droid Authors */
+/* Copyright 2026 boartat (Q10 port) */
 #ifndef Q10_M9MO_H
 #define Q10_M9MO_H
 #include <linux/types.h>

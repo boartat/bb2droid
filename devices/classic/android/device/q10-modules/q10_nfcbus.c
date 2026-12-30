@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Copyright The bb2droid Authors */
+/* Copyright 2026 boartat (Q10 port) */
 /*
  * BlackBerry Q10: the NFC chip I2C bus (GSBI8, TLMM 36/37) as adapter 8.
  * The code of board-q20-camera.c with BB10's 400 kHz.  Stays loaded (no exit).

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Copyright The bb2droid Authors */
+/* Copyright 2026 boartat (Q10 port) */
 /*
  * BlackBerry Q10: the headset chip I2C bus (GSBI9, TLMM 95/96) as adapter 9.
  * The code of board-q20-camera.c with BB10's 400 kHz.  Stays loaded (no exit).

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Copyright The bb2droid Authors */
+/* Copyright 2026 boartat (Q10 port) */
 /*
  * BlackBerry Q10: Samsung M9MO camera processor: power and commands.
  *
