@@ -93,6 +93,7 @@ TEXT = {
             'release': 'A downloaded file is damaged or missing. Unzip the download again, or download it again.',
             'battery': 'The battery is below 30%. Charge the phone and try again.',
             'space': 'There is not enough free space on the phone. About 9 GB are needed: delete some files in BB10.',
+            'emmc-pieces': 'BB10 stores the image files in too many pieces for this version. A newer version may help.',
             'autoroot': 'This phone is not rooted with AutoRoot yet. See step 1 of the guide.',
             'firmware': 'Only BB10 10.3.3.3216 is supported. The version is under Settings, About.',
             'gpu-driver': 'The graphics driver could not be downloaded. Check the internet connection.',
@@ -163,6 +164,7 @@ TEXT = {
             'release': '내려받은 파일이 손상되었거나 빠졌습니다. 압축을 다시 풀거나 파일을 다시 내려받습니다.',
             'battery': '배터리가 30%보다 적습니다. 충전한 뒤 다시 시도합니다.',
             'space': '폰의 남은 공간이 부족합니다. 약 9GB가 필요하므로 BB10에서 파일을 지웁니다.',
+            'emmc-pieces': 'BB10이 이미지 파일을 너무 많은 조각으로 나누어 저장해서 이 버전으로는 설치할 수 없습니다. 새 버전을 확인합니다.',
             'autoroot': '아직 AutoRoot로 루팅되지 않은 폰입니다. 설명서의 1단계를 먼저 합니다.',
             'firmware': 'BB10 10.3.3.3216만 지원합니다. 버전은 설정 > 정보에 나옵니다.',
             'gpu-driver': '그래픽 드라이버를 내려받지 못했습니다. 인터넷 연결을 확인합니다.',
@@ -289,7 +291,7 @@ class Easy(go.Go):
     def stopped(self, word, problem):
         go.Go.stopped(self, word, problem)
         why = getattr(problem, 'why', 'interrupted')
-        known = self.text['why'].get({'emmc-space': 'space'}.get(why, why))
+        known = self.text['why'].get({'emmc-space': 'space', 'emmc-fence': 'emmc-pieces'}.get(why, why))
         self.ui.tell('', self.text['fail'], '  ' + (known or str(problem)))
         self.ui.tell('  ' + self.text['safe'], '  ' + self.text['again'])
 

@@ -424,10 +424,10 @@ class Plans(Case):
         self.assertIn('the log /dev/null is not a regular file', output)
 
 
-def bundle(slots=1, extra=b'', segment_of_the_slot=1):
+def bundle(slots=1, extra=b'', segment_of_the_slot=1, size=emmclib.MAP_SLOT_BYTES):
     """A small boot bundle: a header blob and three segments, the second one a ramdisk with the empty map slot."""
-    slot = emmclib.MAP_SLOT_LINE + bytes(emmclib.MAP_SLOT_BYTES - len(emmclib.MAP_SLOT_LINE))
-    cpio = b'070701' + b'0' * 48 + b'%08X' % emmclib.MAP_SLOT_BYTES + b'0' * 48 + b'emmc.map\0' + b'\0'
+    slot = emmclib.MAP_SLOT_LINE + bytes(size - len(emmclib.MAP_SLOT_LINE))
+    cpio = b'070701' + b'0' * 48 + b'%08X' % size + b'0' * 48 + b'emmc.map\0' + b'\0'
     segments = [bytes(range(256)) * 9 + b'abc', b'other files' + b'\0' * 5 + (cpio + slot) * slots + extra + b'the end',
                 b'atags' * 11]
     if segment_of_the_slot != 1:
@@ -454,11 +454,13 @@ class Fill(Case):
         return self.run_tool('fill', PHONE + '/bundle', PHONE + '/map', STAGE + '/boot.bundle')
 
     def test_as_the_installer_does(self):
-        for text in (MAP, MAP + b'x' * (16383 - len(MAP))):
-            code, output = self.fill(bundle(), text)
-            self.assertEqual(code, 0, output)
-            self.assertTrue(read(STAGE + '/boot.bundle') == emmclib.fill_slot(bundle(), text))
-            os.remove(STAGE + '/boot.bundle')
+        for size, most in emmclib.MAP_SLOTS.items():        # a bundle of today and one from before Naples 0.2.2
+            empty = bundle(size=size)
+            for text in (MAP, MAP + b'x' * (size - 1 - len(MAP)), MAP + b'extent a 0 1 2\n' * most):
+                code, output = self.fill(empty, text)
+                self.assertEqual(code, 0, output)
+                self.assertTrue(read(STAGE + '/boot.bundle') == emmclib.fill_slot(empty, text))
+                os.remove(STAGE + '/boot.bundle')
 
     def test_refused_like_the_installer(self):
         good = bundle()
@@ -472,7 +474,9 @@ class Fill(Case):
         full[good.index(emmclib.MAP_SLOT_LINE) + 9000] = 1
         cases = [(bundle(slots=0) + b'', MAP), (bundle(slots=2), MAP), (bytes(broken), MAP), (bytes(early), MAP),
                  (bytes(full), MAP), (bundle(segment_of_the_slot=0), MAP), (bundle(segment_of_the_slot=2), MAP),
-                 (good, b'x' + MAP), (good, MAP + b'\0'), (good, MAP + b'x' * 16384), (good[4:], MAP),
+                 (good, b'x' + MAP), (good, MAP + b'\0'), (good, MAP + b'x' * emmclib.MAP_SLOT_BYTES), (good[4:], MAP),
+                 (bundle(size=16384), MAP + b'x' * 16384), (bundle(size=32768), MAP),
+                 (bundle(size=16384), MAP + b'extent a 0 1 2\n' * 257), (good, MAP + b'extent a 0 1 2\n' * 8193),
                  (bundle(extra=emmclib.MAP_SLOT_LINE), MAP)]
         for index, (data, text) in enumerate(cases):
             with self.assertRaises(emmclib.MapError, msg=str(index)):

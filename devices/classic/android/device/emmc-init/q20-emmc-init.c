@@ -43,7 +43,10 @@
  * where the kernel's write fence ends (Q20_USER0_SECTORS, patch 0081); a larger chip is refused. */
 #define USER0_FIRST 2883584u
 #define EMMC_SECTORS_MAX 30777344u
-#define MAX_EXTENTS 256
+/* The extents of all files together. How many there are is up to BB10's file system: 93 on one Q10, 1682 on another.
+ * installer/lib/emmc.py (MAP_SLOTS) has this number beside the size of the map slot. */
+#define MAX_EXTENTS 8192
+#define MAP_BYTES (512 * 1024)     /* the map slot of the boot bundle; the map in it is shorter */
 #ifndef MAP_PATH
 #define MAP_PATH "/emmc.map"       /* hosttest/ gives its own */
 #endif
@@ -122,10 +125,10 @@ static int file_index(const char *name)
 
 static int read_map(void)
 {
-    static char text[64 * 1024];
+    static char text[MAP_BYTES + 2];
     char *line, *next;
     uint32_t crc = 0, want_crc = 0;
-    int fd, len, header = 0, device = 0, have_crc = 0, i, j;
+    int fd, got, len, header = 0, device = 0, have_crc = 0, i, j;
     int seen_file[N_FILES] = {0, 0, 0, 0, 0};
 
     fd = open(MAP_PATH, O_RDONLY);
@@ -133,9 +136,10 @@ static int read_map(void)
         say("no %s (errno %d)", MAP_PATH, errno);
         return -1;
     }
-    len = read(fd, text, sizeof(text) - 1);
+    for (len = 0; (got = read(fd, text + len, sizeof(text) - 1 - len)) > 0;)
+        len += got;
     close(fd);
-    if (len <= 0 || len == (int)sizeof(text) - 1) {
+    if (got < 0 || len <= 0 || len == (int)sizeof(text) - 1) {
         say("%s is empty or too long", MAP_PATH);
         return -1;
     }
@@ -352,7 +356,8 @@ static void dm_init(struct dm_ioctl *io, size_t size, const char *name)
 
 static int dm_create(int control, int file, int readonly)
 {
-    static char buf[64 * 1024];
+    /* one target for each extent: its spec and "179:0 <sector>", 56 bytes for the longest sector number */
+    static char buf[sizeof(struct dm_ioctl) + MAX_EXTENTS * 56 + 64 + sizeof(struct dm_target_spec)];
     struct dm_ioctl *io = (struct dm_ioctl *)buf;
     size_t off = sizeof(*io);
     int i, count = 0;

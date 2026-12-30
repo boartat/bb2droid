@@ -1,0 +1,47 @@
+From 647f6e8474fa1999de467fa695c6fd2e02a68c91 Mon Sep 17 00:00:00 2001
+From: The bb2droid Authors <bb2droid@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 15:45:13 +0000
+Subject: [PATCH] ARM: msm: Q20: eMMC: a write fence for files in many pieces
+
+BB10 stored 4 GiB of userdata in 198 pieces on a Q10 (about 40 on the
+phone the table was sized for), close to the 256 the fence took.  With
+more, the fence refuses the rest and Android does not start.  Take 4096,
+and say once how many there are instead of one log line for each.
+---
+ arch/arm/mach-msm/board-q20-emmc.c | 13 +++++++------
+ 1 file changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/arch/arm/mach-msm/board-q20-emmc.c b/arch/arm/mach-msm/board-q20-emmc.c
+index cd32970..5f18055 100644
+--- a/arch/arm/mach-msm/board-q20-emmc.c
++++ b/arch/arm/mach-msm/board-q20-emmc.c
+@@ -143,9 +143,9 @@
+ #endif
+ #define Q20_USER0_END		(Q20_USER0_FIRST + Q20_USER0_SECTORS)
+ /* Entries of the allow table: one for each extent of the files Android writes (userdata and the boot
+- * chooser's marker file). BB10 stores a file in pieces of about 124 MiB, so 256 covers far more than the
+- * 12 GiB of userdata the installer offers; the table is 2 KiB of bss. */
+-#define Q20_EMMC_MAX_EXTENTS	256
++ * chooser's marker file). BB10 decides how many pieces it stores a file in: 124 MiB each on one phone,
++ * 20 MiB on another, whose 4 GiB of userdata made 198. The table is 32 KiB of bss. */
++#define Q20_EMMC_MAX_EXTENTS	4096
+ 
+ /* ---- PMIC: read only ------------------------------------------------------ */
+ #define Q20_PM_REG_L5_CTRL	0x0B6	/* eMMC card supply */
+@@ -630,9 +630,10 @@ static ssize_t q20_emmc_proc_write(struct file *file, const char __user *ubuf,
+ 		}
+ 	}
+ 	spin_unlock_irqrestore(&q20_emmc_lock, flags);
+-	if (rc == 0)
+-		pr_info("q20: emmc: allow table: %s\n", line);
+-	else
++	/* one line for the whole table: thousands of them would push the start out of the log */
++	if (rc == 0 && !strcmp(line, "seal"))
++		pr_info("q20: emmc: allow table: sealed, %d entries\n", q20_emmc_allow_n);
++	else if (rc)
+ 		pr_warn("q20: emmc: allow table: '%s' refused (%d)\n", line, rc);
+ 	return rc ? rc : len;
+ }
+-- 
+2.7.4
+

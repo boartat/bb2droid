@@ -53,7 +53,7 @@ _WHY = _words(
     'release', 'autoroot', 'firmware', 'legacy', 'unmanaged', 'flow', 'battery', 'space', 'small-card',
     'not-confirmed', 'transport', 'phone-script', 'usb', 'key', 'cert', 'flavour', 'no-hook-asset',
     'not-bb2droid-card', 'nothing-installed', 'phone-locked',
-    'no-emmc-asset', 'emmc-space', 'emmc-size', 'emmc-map', 'emmc-files', 'emmc-fence',
+    'no-emmc-asset', 'emmc-space', 'emmc-size', 'emmc-map', 'emmc-files', 'emmc-fence', 'emmc-pieces',
     # the Adreno user-space driver of the fork: a file that cannot be had, or is not the expected one
     'gpu-driver',
     # `bb2droid go`
@@ -129,7 +129,7 @@ GRAMMAR = {
     'sector': _number(10),
     'sectors': _number(10),
     'inplace': _bit,
-    'extents': _number(4),
+    'extents': _number(5),
     'crc32': lambda value: bool(_crc32.match(value)),
     'userdata': _number(12),
     'map': _either(lambda value: bool(_sha256.match(value)), _words('none')),

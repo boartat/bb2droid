@@ -30,7 +30,12 @@ USER0_FIRST = 2883584
 USER0_END_MAX = 30777344
 MAP_HEADER = 'BB2DROID-EMMC-MAP 1'
 MAP_SLOT_LINE = b'BB2DROID-EMMC-MAP-SLOT 1\n'
-MAP_SLOT_BYTES = 16384
+# The size of that slot, and how many extents the q20-emmc-init of the same bundle takes from the map in it
+# (MAX_EXTENTS there). How many pieces a phone's file system cuts the files into is not ours to choose: 93 on one Q10,
+# 1682 on another. The slot of releases up to Naples 0.2.1 held 16 KiB and their init 256 extents; a bundle says by the
+# size of its slot which of the two it is, so such a release is still filled as before.
+MAP_SLOTS = {16384: 256, 524288: 8192}
+MAP_SLOT_BYTES = max(MAP_SLOTS)
 # writes go in runs of this many MiB; each is read back on the phone, and a run already there is not sent again
 RUN_MIB = 64
 DEFAULT_USERDATA_GIB = 4
@@ -38,9 +43,9 @@ MIN_USERDATA_GIB = 1
 MAX_USERDATA_GIB = 12
 # The kernel's write fence takes at most Q20_EMMC_MAX_EXTENTS allow entries, and q20-emmc-init writes one for each
 # extent of the files Android writes, userdata and marker. More, and the fence refuses the rest: Android does not
-# start. Patch 0081 made the table 64 entries, patch 0153 256. The installer assumes the smallest, 64, unless the
-# release says how many its kernel takes (Installer.fence_entries). A host test checks that no kernel of the series
-# takes fewer.
+# start. Patch 0155 made the table 64 entries, patch 0170 256, patch 0172 4096. The installer assumes the smallest, 64,
+# unless the release says how many its kernel takes (Installer.fence_entries). A host test checks that no kernel of the
+# series takes fewer.
 FENCE_ENTRIES = 64
 WRITABLE = ('userdata', 'marker')
 # BB10's file system stores a large file in pieces of about 124 MiB (6 GiB of userdata made 53 extents on a phone, about
@@ -113,9 +118,18 @@ def map_from_records(records):
     data = text.encode('ascii')
     if crc != (computed, extents) or hashlib.sha256(data).hexdigest() != digest:
         raise MapError('the map rebuilt here is not the one the phone wrote')
-    if len(data) >= MAP_SLOT_BYTES:
-        raise MapError('the map is longer than the slot of the boot bundle')
     return data
+
+
+def extents(text):
+    """How many pieces the files of a map lie in, all together."""
+    return sum(1 for line in text.decode('ascii').splitlines() if line.startswith('extent '))
+
+
+def fits(text, slot):
+    """Does a boot bundle with a map slot of `slot` bytes start with this map: it is shorter than the slot, and its
+    extents are no more than the init of such a bundle takes."""
+    return len(text) < slot and extents(text) <= MAP_SLOTS[slot]
 
 
 def fence_entries(text):
@@ -172,19 +186,29 @@ def _seg_sum(data):
     return h
 
 
-def fill_slot(bundle, text):
-    """The boot bundle with `text` (a map) in its map slot, and the checksums of the ramdisk segment and of the
-    blob recomputed as bb10/loader checks them. Nothing else changes, the length included."""
+def slot_of(bundle):
+    """(where the map slot of a boot bundle begins, its size). Raises MapError when there is no empty slot of a size
+    known here."""
     if bundle.count(MAP_SLOT_LINE) != 1:
         raise MapError('the boot bundle has no map slot, or more than one')
     at = bundle.index(MAP_SLOT_LINE)
-    if bundle[at:at + MAP_SLOT_BYTES] != MAP_SLOT_LINE + bytes(MAP_SLOT_BYTES - len(MAP_SLOT_LINE)):
-        raise MapError('the map slot of the boot bundle is not empty')
     head = at - _CPIO_BEFORE
-    if head < 0 or bundle[head:head + 6] != b'070701' or bundle[head + 54:head + 62] != b'%08X' % MAP_SLOT_BYTES \
+    sizes = {b'%08X' % size: size for size in MAP_SLOTS}
+    if head < 0 or bundle[head:head + 6] != b'070701' or bundle[head + 54:head + 62] not in sizes \
             or bundle[head + 110:head + 110 + len(_CPIO_NAME)] != _CPIO_NAME:
         raise MapError('the map slot is not the file emmc.map of a cpio archive')
-    if not text.startswith((MAP_HEADER + '\n').encode()) or len(text) >= MAP_SLOT_BYTES or b'\0' in text:
+    slot = sizes[bundle[head + 54:head + 62]]
+    if bundle[at:at + slot] != MAP_SLOT_LINE + bytes(slot - len(MAP_SLOT_LINE)):
+        raise MapError('the map slot of the boot bundle is not empty')
+    return at, slot
+
+
+def fill_slot(bundle, text):
+    """The boot bundle with `text` (a map) in its map slot, and the checksums of the ramdisk segment and of the
+    blob recomputed as bb10/loader checks them. Nothing else changes, the length included."""
+    at, slot = slot_of(bundle)
+    head = at - _CPIO_BEFORE
+    if not text.startswith((MAP_HEADER + '\n').encode()) or not fits(text, slot) or b'\0' in text:
         raise MapError('not a map that fits the slot')
     if len(bundle) < _HDR + 4 or _u32(bundle, _O_MAGIC0) != _MAGIC0 or _u32(bundle, _O_MAGIC1) != _MAGIC1:
         raise MapError('not a boot bundle')
@@ -201,10 +225,10 @@ def fill_slot(bundle, text):
         dst, length, checksum = struct.unpack_from('<III', blob, _O_SEG + 16 * index)
         if _seg_sum(bundle[offset:offset + length]) != checksum:
             raise MapError('a segment of the boot bundle does not check')
-        if offset <= head and at + MAP_SLOT_BYTES <= offset + length:
+        if offset <= head and at + slot <= offset + length:
             if dst in (_u32(blob, _O_ENTRY), _u32(blob, _O_R2)):
                 raise MapError('the map slot is not in the ramdisk segment')
-            out[at:at + MAP_SLOT_BYTES] = text + bytes(MAP_SLOT_BYTES - len(text))
+            out[at:at + slot] = text + bytes(slot - len(text))
             struct.pack_into('<I', blob, _O_SEG + 16 * index + 8, _seg_sum(out[offset:offset + length]))
             struct.pack_into('<I', blob, _O_SUM, _blob_sum(blob))
             out[:size] = blob

@@ -276,10 +276,16 @@ started, the installation stays as it was. Between the growth and the new boot b
 refuses to start Android (the map no longer matches), so a growth is finished by running the
 installer again.
 
+**The pieces of the files.** BB10 decides how many pieces it cuts a file into: 93 for all five on one Q10, 1682 on
+another. The boot bundle has a slot for the map, and its `q20-emmc-init` takes a number of extents: 16 KiB and
+256 up to Naples 0.2.1, 512 KiB and 8192 since (`MAP_SLOTS` in `lib/emmc.py`; the bundle's own slot says which).
+The installer counts the pieces as soon as the files are made, before the images are sent, and stops with
+`why=emmc-pieces` when the release cannot start with them.
+
 **The kernel's write fence** takes one entry for each extent of the files Android writes, userdata
 and marker, and BB10 stores a large file in pieces of about 124 MiB: 6 GiB of userdata made 53
-extents on a phone. Its table (`Q20_EMMC_MAX_EXTENTS`) holds 64 entries in kernels before patch 0153
-(patch 0081) and 256 from 0153 on. With more, the fence refuses the rest and Android does not start.
+extents on a phone. Its table (`Q20_EMMC_MAX_EXTENTS`) holds 64 entries in kernels before patch 0170
+(patch 0155), 256 from 0170 on and 4096 from 0172 on. With more, the fence refuses the rest and Android does not start.
 So the installer counts first: before anything is written, a new userdata or a growth is planned with
 the extents there are now and pieces of 112 MiB for the rest (`emmc.fence_estimate`), and refused when
 the plan is over the table; the map made on the phone is then counted exactly, and a map over it is

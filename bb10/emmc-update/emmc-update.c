@@ -828,7 +828,12 @@ static int cmd_extract(const char *name, const char *path)
 #define B_MAX_SEG 8u
 #define B_MAX (12u * 1024u * 1024u)
 #define SLOT_LINE "BB2DROID-EMMC-MAP-SLOT 1\n"
-#define SLOT_BYTES 16384u
+/* The sizes a map slot has, and how many extents the init of such a bundle takes (installer/lib/emmc.py, MAP_SLOTS) */
+#define SLOT_MAX 524288u
+static const struct {
+    char header[9]; /* the size as the cpio header writes it */
+    uint32_t bytes, extents;
+} slots[] = {{"00004000", 16384u, 256u}, {"00080000", SLOT_MAX, 8192u}};
 #define MAP_HEADER "BB2DROID-EMMC-MAP 1\n"
 #define CPIO_BEFORE 120u /* newc header (110) + "emmc.map" and its zero byte, padded to 4 */
 
@@ -879,29 +884,39 @@ static uint32_t segment_sum(const uint8_t *data, uint32_t size)
 static const char *fill_slot(uint8_t *bundle, uint32_t size, const uint8_t *map, uint32_t map_size)
 {
     static const char line[] = SLOT_LINE;
-    uint32_t at = 0, found = 0, i, head, blob, count, offset;
+    uint32_t at = 0, found = 0, i, head, blob, count, offset, slot = 0, most = 0, extents = 0;
 
     for (i = 0; i + sizeof(line) - 1 <= size; i++)
         if (bundle[i] == line[0] && memcmp(bundle + i, line, sizeof(line) - 1) == 0) {
             at = i;
             found++;
         }
-    if (found != 1 || size - at < SLOT_BYTES)
+    if (found != 1)
         return "the boot bundle has no map slot, or more than one";
-    for (i = sizeof(line) - 1; i < SLOT_BYTES; i++)
-        if (bundle[at + i])
-            return "the map slot of the boot bundle is not empty";
     if (at < CPIO_BEFORE)
         return "the map slot is not in a cpio archive";
     head = at - CPIO_BEFORE;
-    if (memcmp(bundle + head, "070701", 6) != 0 || memcmp(bundle + head + 54, "00004000", 8) != 0 ||
+    for (i = 0; i < sizeof(slots) / sizeof(slots[0]); i++)
+        if (memcmp(bundle + head + 54, slots[i].header, 8) == 0) {
+            slot = slots[i].bytes;
+            most = slots[i].extents;
+        }
+    if (!slot || size - at < slot || memcmp(bundle + head, "070701", 6) != 0 ||
         memcmp(bundle + head + 110, "emmc.map", 9) != 0)
         return "the map slot is not the file emmc.map of a cpio archive";
-    if (map_size >= SLOT_BYTES || map_size < sizeof(MAP_HEADER) || memcmp(map, MAP_HEADER, sizeof(MAP_HEADER) - 1) != 0)
+    for (i = sizeof(line) - 1; i < slot; i++)
+        if (bundle[at + i])
+            return "the map slot of the boot bundle is not empty";
+    if (map_size >= slot || map_size < sizeof(MAP_HEADER) || memcmp(map, MAP_HEADER, sizeof(MAP_HEADER) - 1) != 0)
         return "not a map that fits the slot";
     for (i = 0; i < map_size; i++)
         if (!map[i])
             return "a zero byte in the map";
+    for (i = 0; i + 8 <= map_size; i++)
+        if (memcmp(map + i, "\nextent ", 8) == 0)
+            extents++;
+    if (extents > most)
+        return "a map of more pieces than the boot bundle takes";
     if (size < B_HDR + 4 || get32(bundle, 0x004) != B_MAGIC0 || get32(bundle, 0x008) != B_MAGIC1)
         return "not a boot bundle";
     blob = get32(bundle, 0x014);
@@ -916,10 +931,10 @@ static const char *fill_slot(uint8_t *bundle, uint32_t size, const uint8_t *map,
 
         if (offset > size || length > size - offset || segment_sum(bundle + offset, length) != get32(bundle, entry + 8))
             return "a segment of the boot bundle does not check";
-        if (offset <= head && at + SLOT_BYTES <= offset + length) {
+        if (offset <= head && at + slot <= offset + length) {
             if (to == get32(bundle, 0x074) || to == get32(bundle, 0x080))
                 return "the map slot is not in the ramdisk segment";
-            memset(bundle + at, 0, SLOT_BYTES);
+            memset(bundle + at, 0, slot);
             memcpy(bundle + at, map, map_size);
             put32(bundle, entry + 8, segment_sum(bundle + offset, length));
             put32(bundle, 0x01C, blob_sum(bundle, blob));
@@ -932,7 +947,7 @@ static const char *fill_slot(uint8_t *bundle, uint32_t size, const uint8_t *map,
 
 static int cmd_fill(const char *bundle_path, const char *map_path, const char *path)
 {
-    static uint8_t map[SLOT_BYTES];
+    static uint8_t map[SLOT_MAX];
     uint64_t bundle_size, map_size;
     uint8_t *bundle;
     const char *why;
@@ -940,7 +955,7 @@ static int cmd_fill(const char *bundle_path, const char *map_path, const char *p
 
     if (fd < 0)
         return 6;
-    if (bundle_size < SLOT_BYTES || bundle_size > B_MAX) {
+    if (bundle_size < slots[0].bytes || bundle_size > B_MAX) {
         out("EMMCUPDATE refused: %s has the size of no boot bundle\n", bundle_path);
         close(fd);
         return 6;

@@ -4031,8 +4031,65 @@ class Emmc(Case):
         self.assertFalse(os.path.exists(phone.path(ADDON + '/state/boot.bundle')), 'no bundle')
         self.assertFalse(os.path.exists(phone.path(ADDON + '/state/emmc.map')), 'no map')
         self.assertNotIn(b'storage=emmc', phone.read(ADDON + '/state/settings'))
-        self.assertIn('emmc - state=written', phone.manifest())
+        self.assertNotIn('emmc.sh put', '\n'.join(phone.calls()), 'the images were not sent')
+        self.assertIn('emmc - state=writing', phone.manifest())
         self.assertRegex(phone.manifest(), r'(?m)^emmc - .* map=none$')
+
+    def test_files_in_very_many_pieces(self):
+        """BB10 decides how many pieces a file is cut into: 1682 on a Q10 whose owner had hardly used it (reported
+        against Naples 0.2.1, whose map slot held 16 KiB). The installation goes through with all of them in the map."""
+        import json
+        W['many-pieces'] = folder = os.path.join(W['work'], 'many-pieces')
+        shutil.copytree(W['release-emmc'], folder)
+        with open(os.path.join(folder, 'release.json')) as source:
+            description = json.load(source)
+        description['emmc_fence_entries'] = 4096
+        with open(os.path.join(folder, 'release.json'), 'w') as target:
+            json.dump(description, target)
+        phone = self.emmc_phone()
+        for name, piece in (('system', 6), ('vendor', 88), ('userdata', 10592), ('firmware', 137)):
+            phone.knob('emmc-map-piece-' + name, '%d\n' % piece)
+        status, output = self.emmc_install(phone, '--userdata-gib', '1', release='many-pieces')
+        self.assertEqual(status, 0, output)
+        text = phone.read(ADDON + '/state/emmc.map')
+        self.assertGreater(emmclib.extents(text), 1600)
+        self.assertGreater(emmclib.fence_entries(text), 190)
+        self.assertGreater(len(text), 16384)
+        self.assertInstalled(phone)
+        self.assertIn('The image files lie in %d pieces' % emmclib.extents(text), output)
+
+    def test_too_many_pieces_are_refused_before_anything_is_sent(self):
+        """The pieces are counted when the files are made: a map the release cannot start with stops the run before
+        the images are sent, not an hour later."""
+        phone = self.emmc_phone()
+        phone.knob('emmc-map-piece-userdata', '128\n')
+        self.assertRefused(self.emmc_install(phone, '--userdata-gib', '1'), 'this release starts from at most 8192')
+        self.assertNotIn('emmc.sh put', '\n'.join(phone.calls()))
+        self.assertFalse(os.path.exists(phone.path(ADDON + '/state/boot.bundle')), 'no bundle')
+
+    def test_the_map_slot_and_the_init_agree(self):
+        """The slot size and the extents that go with it are written in four programs."""
+        root = os.path.dirname(INSTALLER)
+        def numbers(path, pattern):
+            with open(os.path.join(root, path), encoding='utf-8') as source:
+                return re.findall(pattern, source.read())
+        size, most = emmclib.MAP_SLOT_BYTES, emmclib.MAP_SLOTS[emmclib.MAP_SLOT_BYTES]
+        self.assertEqual(numbers('android/ramdisk/mk-q20-ramdisk.py', r'(?m)^MAP_SLOT_BYTES = (\d+)$'), [str(size)])
+        init = 'devices/classic/android/device/emmc-init/q20-emmc-init.c'
+        self.assertEqual(numbers(init, r'(?m)^#define MAX_EXTENTS (\d+)$'), [str(most)])
+        self.assertEqual(numbers(init, r'(?m)^#define MAP_BYTES \((\d+) \* 1024\)'), [str(size // 1024)])
+        rows = numbers('bb10/emmc-update/emmc-update.c', r'\{"([0-9A-F]{8})", (?:(\d+)u|SLOT_MAX), (\d+)u\}')
+        self.assertEqual({int(header, 16): int(count) for header, _bytes, count in rows}, emmclib.MAP_SLOTS)
+        # the longest line an extent can have: every map of as many extents as the init takes fits the slot
+        line = 'extent userdata.img %d %d %d\n' % (25165824, emmclib.USER0_END_MAX, 25165824)
+        self.assertLess(most * len(line) + 512, size)
+
+    def test_a_release_with_the_small_slot_is_still_filled(self):
+        text = (emmclib.MAP_HEADER + '\n' + 'extent system.img 0 0 8\n' * 256).encode()
+        self.assertTrue(emmclib.fits(text, 16384))
+        self.assertFalse(emmclib.fits(text + b'extent system.img 0 0 8\n', 16384))
+        self.assertFalse(emmclib.fits(text.ljust(16384, b' '), 16384))
+        self.assertTrue(emmclib.fits(text + b'extent system.img 0 0 8\n', emmclib.MAP_SLOT_BYTES))
 
     def test_an_interrupted_growth_resumes_or_is_left(self):
         for mode in ('before', 'half', 'after'):

@@ -751,6 +751,7 @@ class Installer:
                               'and its files are kept. At its next start Android checks its file system and grows it '
                               'to the new size, which makes that start longer.'
                               % (grow_from // emmclib.MIB, userdata // emmclib.MIB))
+        self.pieces_first()
         for name, role in (('system', 'system.img'), ('vendor', 'vendor-emmc.img')):
             path = self.release.image(role, self.cache, ui.say)
             ui.say('Reading the %s image ...' % name)
@@ -824,7 +825,7 @@ class Installer:
     def fence_entries(self):
         """How many entries the write fence of the release's kernel takes: what the release says
         (release.emmc_fence_entries, from release.json), otherwise emmclib.FENCE_ENTRIES, the table of the kernels
-        before patch 0153."""
+        before patch 0170."""
         said = getattr(self.release, 'emmc_fence_entries', None)
         return said if isinstance(said, int) and not isinstance(said, bool) and said > 0 else emmclib.FENCE_ENTRIES
 
@@ -847,6 +848,32 @@ class Installer:
                                         'when the files no longer match it. `bb2droid uninstall` and an installation '
                                         'with less user data (--userdata-gib) end this.'
                           % (entries, self.fence_entries()))
+
+    def pieces_check(self, text):
+        """Refuse a map that the boot bundle of this release cannot start with: longer than its map slot, or of more
+        pieces than its q20-emmc-init takes (emmclib.MAP_SLOTS)."""
+        try:
+            _at, slot = emmclib.slot_of(self.release.data('boot-emmc.bundle'))
+        except emmclib.MapError as problem:
+            raise Refusal('release', 'The release is refused: its eMMC boot bundle cannot take a map (%s).' % problem)
+        if not emmclib.fits(text, slot):
+            raise Refusal('emmc-pieces', 'BB10 put the image files into %d pieces of its storage, and this release '
+                                         'starts from at most %d. Android would not start, so no boot bundle was '
+                                         'placed. A newer release may take more. `bb2droid uninstall` deletes the '
+                                         'files again.' % (emmclib.extents(text), emmclib.MAP_SLOTS[slot]))
+
+    def pieces_first(self):
+        """Where the files lie is settled when they are made, before their contents are sent: count their pieces now,
+        not after an hour of sending. Only a look; step_map makes the map that is used, and proves it."""
+        quick = self.phone.script(EMMC, 'quickmap')
+        try:
+            text = emmclib.map_from_records(quick) if quick.failure() is None else None
+        except emmclib.MapError:
+            text = None
+        if text is not None:
+            self.ui.say('The image files lie in %d pieces of the internal storage.' % emmclib.extents(text))
+            self.pieces_check(text)
+            self.fence_check(text)
 
     def step_radio_emmc(self):
         """BB10's own Wi-Fi, Bluetooth and GPU files into the file firmware.img, copied on the phone."""
@@ -896,6 +923,7 @@ class Installer:
                 text = None
             if text is not None and hashlib.sha256(text).hexdigest() == recorded['map'] \
                     and emmclib.map_sizes(text) == sizes:
+                self.pieces_check(text)
                 self.fence_check(text)
                 self.map_text = text
                 return self.outcome('emmc-map', 'skip')
@@ -909,6 +937,7 @@ class Installer:
             raise StepFailed('emmc-map', 'The map of the image files could not be read: %s.' % problem)
         if emmclib.map_sizes(text) != sizes:
             raise StepFailed('emmc-map', 'The map does not describe the image files at their sizes.')
+        self.pieces_check(text)
         self.fence_check(text)
         digest = hashlib.sha256(text).hexdigest()
         self.phone.must(STEP, 'emmc-done', self.emmc['system'], self.emmc['vendor'], str(sizes['userdata']), digest)

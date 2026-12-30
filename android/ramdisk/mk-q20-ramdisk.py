@@ -100,7 +100,8 @@ INITRD_LIMIT = 8 * 1024 * 1024
 # the phone's verified map there, pads it with zero bytes to the same length (q20-emmc-init stops reading
 # at the first zero byte) and recomputes the bundle's checksums; nothing else of the bundle changes.
 MAP_SLOT_LINE = b'BB2DROID-EMMC-MAP-SLOT 1\n'
-MAP_SLOT_BYTES = 16384
+# The size is one that installer/lib/emmc.py (MAP_SLOTS) knows, with q20-emmc-init's MAX_EXTENTS for it.
+MAP_SLOT_BYTES = 524288
 
 BASE_PROPS = [
     ('ro.adb.secure', '0'),

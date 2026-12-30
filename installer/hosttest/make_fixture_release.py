@@ -145,10 +145,11 @@ for name in ORDER:
     path = [f for f in files if os.path.basename(f) == name]
     if not path: continue
     size = os.path.getsize(path[0])
+    piece = int(knob('emmc-map-piece-' + name[:-4]) or PIECE)
     lines.append('file %s bytes %d inplace 1' % (name, size))
     first = 0
     while first < size // 512:
-        count = min(PIECE, size // 512 - first)
+        count = min(piece, size // 512 - first)
         extents.append('extent %s %d %d %d' % (name, first, at, count))
         first += count; at += count + 4096
 if command == 'verify' and knob('emmc-verify-fails'):
@@ -192,7 +193,7 @@ def emmc_bundle(label):
             h = (rol1(h) + (0 if at == 0x1C else u32(blob, at))) & 0xFFFFFFFF
         return h
 
-    slot = b'BB2DROID-EMMC-MAP-SLOT 1\n' + bytes(16384 - 25)
+    slot = b'BB2DROID-EMMC-MAP-SLOT 1\n' + bytes(524288 - 25)
     name = b'emmc.map\0'
 
     def entry(filename, body, mode):

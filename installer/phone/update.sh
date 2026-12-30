@@ -191,7 +191,9 @@ place_bundle() {
 		get boot.bundle "$STG/boot.bundle" || return 1
 	else
 		get boot-emmc.bundle "$STG/boot-emmc.bundle" || return 1
-		up_tool fill "$STG/boot-emmc.bundle" "$UP/emmc.map" "$STG/boot.bundle" || return 1
+		# by the tool place_tools has just put in place: the one of the release before may not know the size of this
+		# bundle's map slot (16 KiB up to Naples 0.2.1, 512 KiB since)
+		"$DATA/emmc-update" fill "$STG/boot-emmc.bundle" "$UP/emmc.map" "$STG/boot.bundle" < /dev/null || return 1
 		rm -f "$STG/boot-emmc.bundle"
 	fi
 	cp "$UP/emmc.map" "$STG/emmc.map" || return 1

@@ -12,6 +12,14 @@ FIRMWARE = 3145728
 MARKER = 1048576
 
 
+def cut(name, first_sector, sectors, pieces):
+    """`sectors` of one file in `pieces` extents with a gap of 8 sectors after each."""
+    size = sectors // pieces // 8 * 8
+    out = [(name, n * size, first_sector + n * (size + 8), size) for n in range(pieces - 1)]
+    done = (pieces - 1) * size
+    return out + [(name, done, first_sector + (pieces - 1) * (size + 8), sectors - done)]
+
+
 def build(files, extents, crc=None, first='BB2DROID-EMMC-MAP 1', device=(USER0, USER0_SIZE), pad=0):
     lines = [first, 'device /dev/emmc/user0 offset %d size %d' % device]
     lines += ['file %s bytes %d inplace 1' % item for item in files]
@@ -39,6 +47,18 @@ GROWN = DATA + 74 * PIECE
 GROWN_FILES = BASE_FILES[:2] + [('userdata.img', GROWN * 512)] + FW_FILE + MK_FILE
 GROWN_EXT = BASE_EXT[:3] + [('userdata.img', 0, at + 1600 * MIB, DATA)] + \
     [('userdata.img', DATA + n * PIECE, at + 2500 * MIB + n * (PIECE + MIB), PIECE) for n in range(74)] + FW_EXT + MK_EXT
+# a phone that cut the files into 1682 pieces (seen on a Q10: system 1368, vendor 70, userdata 198, firmware 45, marker
+# 1), and maps with as many extents as the reader takes and with one more
+def scattered(system, vendor, userdata, firmware, marker):
+    return (cut('system.img', at, SYS, system) + cut('vendor.img', at + 1400 * MIB, VEN, vendor) +
+            cut('userdata.img', at + 1600 * MIB, DATA, userdata) +
+            cut('firmware.img', at + 2200 * MIB, FIRMWARE // 512, firmware) +
+            cut('marker.img', at + 2300 * MIB, MARKER // 512, marker))
+
+
+SCATTERED = scattered(1368, 70, 198, 45, 1)
+MOST = 8192
+SLOT = 524288
 # what fence() writes for ALL_EXT: the extents of userdata and of marker, nothing else, then the seal
 FENCE_ALL = ''.join('allow %d %d\n' % (e[2], e[3]) for e in ALL_EXT
                     if e[0] in ('userdata.img', 'marker.img')) + 'seal\n'
@@ -86,6 +106,12 @@ CASES = [
     ('two marker files', build(ALL_FILES + MK_FILE, ALL_EXT), -1, ['file line refused: file marker.img']),
     ('a grown userdata in 75 extents', build(GROWN_FILES, GROWN_EXT), 0,
      ['map ok: 81 extents', 'userdata=%d' % (GROWN * 512)]),
+    ('files in 1682 pieces', build(ALL_FILES, SCATTERED), 0, ['map ok: 1682 extents', 'system=%d' % (SYS * 512)]),
+    ('the same, padded to the map slot', build(ALL_FILES, SCATTERED).ljust(SLOT, b'\0'), 0, ['map ok: 1682 extents']),
+    ('as many pieces as the reader takes', build(ALL_FILES, scattered(MOST - 2050, 1, 2046, 2, 1)).ljust(SLOT, b'\0'),
+     0, ['map ok: %d extents' % MOST]),
+    ('one piece more', build(ALL_FILES, scattered(MOST - 2049, 1, 2046, 2, 1)), -1, ['extent line refused']),
+    ('longer than any map slot', build(ALL_FILES, ALL_EXT, pad=SLOT), -1, ['empty or too long']),
 ]
 
 # The same reader on a phone with the smaller chip (30535680 sectors): its own map is read, the map of a phone with
@@ -106,6 +132,8 @@ FENCE_CASES = [
     ('the fence gets userdata and marker only', build(ALL_FILES, ALL_EXT), FENCE_ALL),
     ('without a marker file the fence gets userdata only', build(BASE_FILES + FW_FILE, BASE_EXT + FW_EXT),
      ''.join('allow %d %d\n' % (e[2], e[3]) for e in BASE_EXT if e[0] == 'userdata.img') + 'seal\n'),
+    ('files in 1682 pieces: the 199 writable ones', build(ALL_FILES, SCATTERED),
+     ''.join('allow %d %d\n' % (e[2], e[3]) for e in SCATTERED if e[0] in ('userdata.img', 'marker.img')) + 'seal\n'),
     # every extent of a grown userdata reaches the fence, in the map's order; how many it takes is the kernel's
     # limit (Q20_EMMC_MAX_EXTENTS), which the installer counts before it records a map
     ('a grown userdata: all 77 writable extents (75 of userdata, 2 of marker)', build(GROWN_FILES, GROWN_EXT),
