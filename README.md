@@ -16,7 +16,8 @@ bb2droid의 Q10 포팅 버전입니다. 안드로이드 12L, 리니지os 기반�
 
 **[Naples 0.2.3 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.3-naples)** ·
 **[초보자용 설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)** ·
-**[개발자용 문서: 드라이버 합치기, 수동 설치](docs/naples-manual.ko.md)**
+**[개발자용 문서: 드라이버 합치기, 수동 설치](docs/naples-manual.ko.md)** ·
+**[Q10에서 알아낸 것](#what-was-found-on-the-q10)**
 
 작성자는 BlackBerry Limited와 어떠한 제휴, 보증, 협력관계도 없는 개인입니다. 이 저장소의 모든 코드, 문서 및 하드웨어 정보는
 연구 및 교육 목적으로 무료로 배포되며, 어떠한 형태의 보증 없이 있는 그대로 제공됩니다. 
@@ -44,7 +45,7 @@ hardware of the Q10** (as of 29 December 2026).
 
 **[Download Naples 0.2.3](https://github.com/boartat/bb2droid/releases/tag/v0.2.3-naples)** ·
 **[Beginner's guide](docs/naples-install.md)** · **[For developers: driver, installing by hand](docs/naples-manual.md)** ·
-**[What was found on the Q10](docs/q10-port.md)**
+**[What was found on the Q10](#what-was-found-on-the-q10)**
 
 The phone still starts BlackBerry 10. A program under BB10 then stops it and hands the phone to Linux, and Android starts
 from files in BB10's own data partition. The bootloader stays locked, no microSD card is needed, and a restart brings BB10
@@ -149,6 +150,48 @@ Do you have another Q10 model and want to help? Open an [issue](https://github.c
 | VoLTE | missing | |
 | Deep sleep | missing | Standby uses more battery |
 | SELinux | permissive | It records and does not block |
+
+## What was found on the Q10
+
+The Q10 is close to the BlackBerry Classic, but not the same. These facts were measured on one phone (SQN100-3) or read from the
+programs of its own BB10. Pins, addresses, clocks and the patches are in **[docs/q10-port.md](docs/q10-port.md)**.
+
+| Part | What was found |
+|---|---|
+| Shared with the Classic | The watchdog files of BB10, the sound chip (WCD9310), the Wi-Fi and Bluetooth chip (BCM4334) and the sensors. The Wi-Fi calibration is another one |
+| Switch to Linux | The display must still be lit when Linux takes over. BB10's lock screen turns it off after a few seconds, so the Boot Chooser keeps waking it |
+| Display | OLED, taken over in video mode. A new picture shows only when the display controller is given the new buffer and the vertical sync is waited for |
+| Keyboard | The key scanner often reports nothing in the state BB10 leaves it. Switching it off and on once fixes it |
+| Cameras | Both are behind an image processor (M9MO) that the Classic does not have. It delivers finished JPEGs. Its program is in its own flash and is never written |
+| Sound | BB10 leaves an interrupt switched on that stopped the sound chip at the first recording. Clearing it fixes that |
+| Headset jack | A chip that BB10 calls "Spark", in the variant from Texas Instruments |
+| NFC | Inside Secure MicroRead |
+| GPS | It is in the modem, which can keep it locked until Location Services is turned on in BB10 |
+| Battery | BB10 leaves charging off when the battery is full, so Linux has to start it again |
+| Internal storage | BB10's `dd` cannot begin a write at 2 GiB or beyond in a file. The same files lay in 78 and 93 extents on this phone, and in 1,682 on a reported one |
+
+### Q10에서 알아낸 것
+
+Q10은 블랙베리 클래식과 비슷하지만 같지 않습니다. 아래 내용은 폰 한 대(SQN100-3)에서 직접 측정했거나, 그 폰에 있는 BB10 프로그램에서 확인한
+것입니다. 핀 번호, 주소, 클럭, 커널 패치는 **[docs/q10-port.md](docs/q10-port.md)**(영어)에 있습니다.
+
+| 부분 | 알아낸 것 |
+|---|---|
+| 클래식과 같은 것 | BB10의 워치독(watchdog) 파일, 사운드 칩(WCD9310), Wi-Fi·블루투스 칩(BCM4334), 센서. Wi-Fi 보정 파일은 다릅니다 |
+| 리눅스로 전환 | 리눅스가 넘겨받을 때 화면이 켜져 있어야 합니다. BB10 잠금 화면은 몇 초 뒤 꺼지므로 Boot Chooser가 계속 깨웁니다 |
+| 화면 | OLED이고 비디오 모드(video mode)로 넘겨받습니다. 디스플레이 컨트롤러에 새 버퍼를 알려 주고 수직 동기(vsync)를 기다려야 그림이 바뀝니다 |
+| 키보드 | BB10이 남긴 상태에서는 키 입력이 안 잡힐 때가 많습니다. 키 스캐너를 한 번 껐다 켜면 됩니다 |
+| 카메라 | 앞뒤 카메라 모두 클래식에는 없는 이미지 프로세서(M9MO)를 거칩니다. 완성된 JPEG를 내보냅니다. 칩 안의 프로그램은 절대 덮어쓰지 않습니다 |
+| 소리 | BB10이 켜 둔 인터럽트(interrupt) 때문에 첫 녹음에서 사운드 칩이 멈췄습니다. 이것을 지우면 해결됩니다 |
+| 이어폰 단자 | BB10이 "Spark"라고 부르는 칩이고, 텍사스 인스트루먼트(TI) 제품입니다 |
+| NFC | Inside Secure의 MicroRead 칩입니다 |
+| GPS | 모뎀 안에 있습니다. BB10에서 위치 서비스를 켜기 전에는 모뎀이 잠가 둘 수 있습니다 |
+| 배터리 | BB10은 완충되면 충전을 꺼 둡니다. 그래서 리눅스가 나중에 다시 켜야 합니다 |
+| 내장 저장소 | BB10의 `dd`는 파일의 2GiB 이후 위치에서 쓰기를 시작하지 못합니다. 같은 파일들의 익스텐트(extent)가 이 폰에서는 78개와 93개, 제보된 다른 폰에서는 1,682개였습니다 |
+
+The way from BB10 to Linux was found by [bb2droid](https://github.com/meowingwhitey/bb2droid), and Android on the internal storage
+by [giannoccarol](https://github.com/giannoccarol/bb2droid).
+BB10에서 리눅스로 넘어가는 방법은 원본 bb2droid가, 내장 저장소에 설치하는 방법은 giannoccarol이 알아낸 것입니다.
 
 ## Risks
 

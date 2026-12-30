@@ -5,7 +5,7 @@
 
 A port of bb2droid to the BlackBerry Q10. It boots LineageOS 19.1 (Android 12L) from the microSD card or, since
 2026-12-28, from files on the internal storage next to BB10 (see [Internal storage](#internal-storage)).
-Everything here was seen on **one phone**: SQN100-3, board R085 "Naples" Rev 16, BB10 10.3.3.3216, rooted with
+Unless another phone is named, everything here was seen on **one phone**: SQN100-3, board R085 "Naples" Rev 16, BB10 10.3.3.3216, rooted with
 AutoRoot. Nothing was tried on a Classic with these changes.
 
 The facts were measured on the phone, or read from the programs of its own BB10 to make the hardware work with
