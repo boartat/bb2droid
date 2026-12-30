@@ -9,7 +9,7 @@ bb2droid의 Q10 포팅 버전입니다. 안드로이드 12L, 리니지os 기반�
 
 **소스와 설치 파일까지 전부 공개한 첫 사례입니다.** (2026년 12월 29일 기준)
 
-**[Naples 0.2.1 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.1-naples)** ·
+**[Naples 0.2.2 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.2-naples)** ·
 **[설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)** ·
 **[드라이버·이미지 합치기 안내](docs/naples-manual.ko.md)**
 
@@ -27,7 +27,7 @@ original project. Its code and documentation were written with a large language 
 **As far as I know, this is the first public release, with source code and install files, of Android running on the original
 hardware of the Q10** (as of 29 December 2026).
 
-**[Download Naples 0.2.1](https://github.com/boartat/bb2droid/releases/tag/v0.2.1-naples)** ·
+**[Download Naples 0.2.2](https://github.com/boartat/bb2droid/releases/tag/v0.2.2-naples)** ·
 **[Installation guide](docs/naples-install.md)** · **[Driver and images, part by part](docs/naples-manual.md)** ·
 **[What was found on the Q10](docs/q10-port.md)**
 
@@ -55,6 +55,13 @@ back. How it works: [docs/architecture.md](docs/architecture.md) (the original p
 </table>
 
 <p align="center"><img src="docs/images/naples-start.gif" width="250" alt="From BB10 to the Android home screen"><br>BB10 → Android<br>About 1 min 47 s in real time, waiting not included</p>
+
+## New in 0.2.2
+
+Phones on which BB10 stores the images in many pieces can be installed: up to 8,192 pieces instead of 256. The whole list is in
+the [release notes](devices/classic/boot/naples-release-notes.md#new-in-022).
+
+이미지가 여러 조각으로 나뉘어 저장되는 폰에도 설치할 수 있습니다(256조각에서 8,192조각으로).
 
 ## New in 0.2.1
 

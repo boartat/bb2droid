@@ -55,7 +55,8 @@ What the Q10 needed on top:
 
 A second Q10 (reported 2026-12-30) had the same five files in 1682 extents, which neither the 16 KiB map slot nor the
 256 extents of `q20-emmc-init` up to 0.2.1 can take. Since then the slot is 512 KiB, the init takes 8192 extents and the
-kernel's write fence 4096 (patch 0172). Tested on a computer with the real init and device mapper, not on that phone.
+kernel's write fence 4096 (patch 0172). Tested on a computer with the real init and device mapper,
+not on that phone. The new kernel and init started on the first phone on 2026-12-31, with 78 extents.
 
 First start on the phone (2026-12-28): 93 extents, all files compared with the storage before the switch, Android up
 after about 3 minutes with a blank user area. Reads 33 MB/s and writes 19 MB/s through the BAM (8.6 MB/s reading by

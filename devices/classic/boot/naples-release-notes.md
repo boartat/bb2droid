@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright The bb2droid Authors -->
-# Naples 0.2.1: Android 12L for the BlackBerry Q10 (unofficial)
+# Naples 0.2.2: Android 12L for the BlackBerry Q10 (unofficial)
 
 **[한국어 설치 설명서](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.ko.md)** · **[Installation guide](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.md)**
 
@@ -8,6 +8,30 @@ LineageOS 19.1 for the BlackBerry Q10 (SQN100-3, BB10 10.3.3.3216), next to BB10
 version, tried on **one phone**.
 
 **Do not rely on it for emergency calls.** Calls, SMS and mobile data were never tried with a SIM card.
+
+## New in 0.2.2
+
+- **Phones whose storage is cut into many pieces.** BB10 stores the image files in pieces, and how many differs from phone
+  to phone. 0.2.1 took 256; one reported Q10 had 1,682 and could not be installed. 0.2.2 takes 8,192.
+- **An installation that ended well, but Android did not start.** This could happen with about 257 to 398 pieces. Fixed.
+- **The pieces are counted first.** If there are too many, the installer says so before it sends the images.
+- **A guide for the parts:** [English](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-manual.md),
+  [한국어](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-manual.ko.md). Where the graphics driver comes
+  from, how the pieces are joined, and the official pages to follow.
+
+The Android system itself is the one of 0.2.1.
+
+**How it was tried:** this zip was installed from a Mac on one Q10 without an earlier Naples on it, and Android started. That
+phone had 78 pieces. 1,682 and 8,192 pieces were tried on a computer only, **not yet on a phone**. An update from 0.2.1 was not
+tried on a phone.
+
+**Known problems**
+
+- **The screen can be darker in Android than in BB10**, seen on the tested phone. The cause is not found yet. Pull the
+  brightness slider to the end and turn adaptive brightness off.
+- "System UI isn't responding" can appear now and then. The cause is not found yet.
+
+**Update from an earlier version:** run `Install Naples` of this version. Your Android data stays. Back up what matters first.
 
 ## New in 0.2.1
 
@@ -48,17 +72,10 @@ Recorded on the phone itself. These screen changes were made in this project for
   the status bar and the volume panel while a wired headset is in, and no "On" left in the quick settings when they fold.
 - **Settings.** The size of the gesture bar, the length of the unlock swipe and the back gesture can be set.
 
-**Known problem:** "System UI isn't responding" can appear now and then. The cause is not found yet.
-
-**How it was tried:** the new screens, the new kernel and the 400 MHz start ran on the phone for a short time. The finished zip
-was checked on a computer; it has not been installed on a phone yet.
-
-**Update from 0.2.0:** run `Install Naples` of this version. Your Android data stays. Back up what matters first.
-
 ## Install
 
 You need a Q10 rooted with AutoRoot, about 9 GB free on the phone, and a Mac or a Windows computer. No SD card. Unzip all
-of `Naples-0.2.1-Q10.zip`, connect and unlock the phone, open `Install Naples` and follow the window. **Rooting may erase
+of `Naples-0.2.2-Q10.zip`, connect and unlock the phone, open `Install Naples` and follow the window. **Rooting may erase
 the phone: back up first.** The Windows starter was never run on Windows.
 
 ## State of the hardware
