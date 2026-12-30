@@ -83,7 +83,7 @@ restart.
 Phones on which BB10 stores the images in many pieces can be installed: up to 8,192 pieces instead of 256. The whole list is in
 the [release notes](devices/classic/boot/naples-release-notes.md#new-in-022).
 
-이미지가 여러 조각으로 나뉘어 저장되는 폰에도 설치할 수 있습니다(256조각에서 8,192조각으로).
+이미지가 여러 조각으로 나뉘어 저장되는 폰에도 설치할 수 있습니다. 한도가 256조각에서 **8,192조각**으로 늘어, 1,682조각으로 제보된 폰도 한도 안입니다.
 
 ## New in 0.2.1
 

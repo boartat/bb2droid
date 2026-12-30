@@ -48,8 +48,10 @@ key you made yourself, the IMEI or the PIN.
 
 You do not need a microSD card.
 
-**Windows:** the installer is written for Windows too, but we have not tried it there. One person reported that it stopped
-at the permissions of the key file (SSH key). If you can use a Mac, do step 3 on the Mac.
+**Windows:** the installer is written for Windows too, but we have not tried it there. One person reported what
+looked like a permission error on opening it, and that the key file (SSH key) could not be dragged in when it was opened as
+administrator. The cause is not known yet. If you can use a Mac, do step 3 on the Mac. On Windows, do not open it as
+administrator, and keep `id_rsa4x` in Downloads, where it is found by itself.
 
 **Time:** rooting needs a download of about 3 GB and resets the phone, so do not hurry it. Naples takes about one hour the
 first time.
@@ -76,7 +78,8 @@ rooting tool is somebody else's work and cannot be part of this download, so fol
 
 1. Root the phone as the [AutoRoot V4 page](https://bb10.root.sx/blog/autoroot-v4) describes.
 2. Download the key file (SSH key) `id_rsa4x` from the same page into your **Downloads** folder. The installer finds it there.
-   Do not open or rename it. If you put your own SSH key on the phone when you rooted it, use that one.
+   Do not open or rename it. If you put your own SSH key on the phone when you rooted it, use that one:
+   leave `id_rsa4x` out of Downloads, and the window asks for the key file. It cannot use a key with a passphrase.
 
 Anyone can download `id_rsa4x`. Do not connect the phone to computers you do not know.
 
@@ -117,8 +120,16 @@ If the phone does not connect, look here first. Follow the order.
    little later. If the address is there and nothing answers yet, nothing is broken: wait a minute or two. The installer keeps
    trying, says "The phone answers." and goes on by itself.
 
-To look for yourself, run `ping 169.254.0.1` in a terminal. If it answers, USB works and only SSH is still to come. On a Mac,
-stop it with Control and C.
+6. **Port 22 of the phone must be open.** It is the door SSH uses. On the phone it opens by itself once 2 and 4 are done. If a
+   firewall, a VPN or a security program on the computer blocks connections to port 22 of `169.254.0.1`, the installation cannot
+   work: allow them, or turn it off for the time being. Nothing has to be changed in your router.
+
+To look for yourself, run these in a terminal (PowerShell on Windows):
+
+| What | Mac | Windows | When it works |
+|---|---|---|---|
+| USB | `ping -c 3 169.254.0.1` | `ping 169.254.0.1` | It answers; only SSH is still to come |
+| Port 22 | `nc -vz 169.254.0.1 22` | `Test-NetConnection 169.254.0.1 -Port 22` | `succeeded` on a Mac, `TcpTestSucceeded : True` on Windows |
 
 ### Open the installer
 
@@ -195,10 +206,11 @@ normal.
 | What you see | What to do |
 |---|---|
 | "The phone is not connected yet" | Check that Development Mode is on. Try another cable or USB port. On a Mac, allow the accessory to connect |
-| "The phone is connected but does not answer yet" | Unlock it, keep the screen on, open BlackBerry World once and wait a minute or two for SSH. See [Connect the phone](#connect-the-phone-important) |
+| "The phone is connected but does not answer yet" | Unlock it, keep the screen on, open BlackBerry World once and wait a minute or two for SSH (port 22). See [Connect the phone](#connect-the-phone-important) |
 | "Drag the key file …" | Drag `id_rsa4x` into the window and press Enter. A file that ends in `.pub` is the public key and does not work |
 | "This phone is not rooted with AutoRoot yet" | Open BlackBerry World and look for the message that the rooting is complete. If none comes, repeat step 1 |
 | "There is not enough free space on the phone" | Delete photos, videos or apps in BB10 until 9 GB are free |
+| "BB10 stores the image files in too many pieces" | Up to 0.2.1 the limit was 256 pieces. Since 0.2.2 it is **8,192**, so install the newest version. The phone reported with 1,682 pieces is within it |
 | "The graphics driver could not be downloaded" | Check the internet connection, or [download it yourself](naples-manual.md#graphics-driver) |
 | "A downloaded file is damaged or missing" | Unzip again. If that does not help, download the zip again |
 | Python is missing | Install it as the window says, then open the installer again |

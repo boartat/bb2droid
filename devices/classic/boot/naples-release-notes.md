@@ -43,8 +43,20 @@ and every step in detail.
 
 Nothing else in the Android system changed.
 
+**Also in this version, since 0.2.2:** phones on which BB10 stores the images in many pieces can be installed, up to **8,192
+pieces** instead of 256. The phone reported with 1,682 pieces is within that; it was tried on a computer, not yet on such a phone.
+
+**Before you install:** the computer reaches the phone with SSH, on **port 22** of `169.254.0.1`. Turn on Development Mode, keep the
+phone unlocked with its screen on, and do not let a firewall or a VPN block that port.
+
 **첫 설정 뒤에 상단바와 홈 제스처가 바로 됩니다.** 0.2.1과 0.2.2에서는 첫 설정 앱이 마지막 단계에서 멈췄다가 다시 켜지면서 둘 다 잠가
 두는 일이 있었습니다. 0.2.1이나 0.2.2에서 이 문제가 있으면 폰을 한 번 재시작하면 풀립니다.
+
+**이미지가 많은 조각으로 나뉘는 폰에도 설치할 수 있습니다(0.2.2부터).** 한도가 256조각에서 **8,192조각**으로 늘었습니다. 1,682조각으로 제보된 폰도
+한도 안입니다. 컴퓨터에서는 시험했고, 조각이 그렇게 많은 실제 폰에서는 아직 확인하지 못했습니다.
+
+**설치하기 전에:** 컴퓨터는 폰의 `169.254.0.1` **포트 22번**에 SSH로 접속합니다. 개발자 모드(Development Mode)를 켜고, 잠금을 풀고, 화면을 켜 둡니다.
+방화벽이나 VPN이 22번을 막지 않아야 합니다.
 
 **How it was tried:** these images were installed from a Mac on one Q10, with Android's data erased. The first start stayed at the
 Naples picture (see below). After a restart Android came up, the first setup ended without a crash, and the status bar and the
