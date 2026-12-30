@@ -621,6 +621,18 @@ It remains under its original licence.
 
 It remains under its original licence.
 
+### B12. SetupWizard (`packages/apps/SetupWizard`, the LineageOS setup wizard)
+
+- **Purpose here:** `android/patches/packages_apps_SetupWizard-q20-status-bar-back.patch`,
+  written for this project: the status bar and the home gesture are given back however the
+  wizard ends.
+- **Upstream:** the project `packages/apps/SetupWizard` of the LineageOS 19.1 source tree (C1).
+- **Licence:** `Apache-2.0`, <https://www.apache.org/licenses/LICENSE-2.0>.
+- **Modified by bb2droid:** yes, by that patch.
+- **Where it ends up:** patch file in this repository; the patched app is in release images.
+
+It remains under its original licence.
+
 ---
 
 ## C. Fetched at build or install time

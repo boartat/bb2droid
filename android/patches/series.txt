@@ -167,6 +167,12 @@ recommended | packages/apps/Settings | patch | (own) | packages_apps_Settings-q2
 recommended | packages/apps/Settings | patch | (own) | packages_apps_Settings-q20-focus-ring.patch | Settings: ring around the row that has key focus
 recommended | packages/apps/Settings | patch | (own) | packages_apps_Settings-q20-homepage-type-ahead.patch | Settings: typing on the homepage moves focus to a row
 recommended | packages/apps/Settings | patch | (own) | packages_apps_Settings-q20-gesture-size-sensitivity.patch | Settings: bar size, unlock swipe and finer back sensitivity
+
+# Set-up wizard. At its end it turns the chosen navigation mode on, which recreates its last
+# activity; that crashed the wizard, and the one started in its place kept the notification shade
+# and the home gesture disabled until a restart (seen on a Q10, 2026-12-31). No upstream commit;
+# written for this project. To undo: git -C packages/apps/SetupWizard reset --hard q20-base
+required | packages/apps/SetupWizard | patch | (own) | packages_apps_SetupWizard-q20-status-bar-back.patch | SetupWizard: give the status bar back however the wizard ends
 # LineageOS Gerrit change 512761 (open, not merged), code unchanged: a tap on a text field shows
 # the on-screen keyboard although a hardware keyboard is attached; the next hardware key hides
 # it. Held: on this phone every tap on a text field would bring the keyboard up.

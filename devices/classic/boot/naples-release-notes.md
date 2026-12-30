@@ -1,13 +1,68 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright The bb2droid Authors -->
-# Naples 0.2.2: Android 12L for the BlackBerry Q10 (unofficial)
+# Naples 0.2.3: Android 12L for the BlackBerry Q10 (unofficial)
 
-**[한국어 설치 설명서](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.ko.md)** · **[Installation guide](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.md)**
+> **0.2.3이 사실상 최종본입니다. 이 프로젝트는 기술 실증이 목표였기 때문에 추가 업데이트는 하지 않을 예정입니다.**
+>
+> **작성자는 다른 프로젝트로 넘어갈 예정이지만, 기여는 계속 받습니다. 기여하고 싶으신 분은 언제든지
+> [이슈](https://github.com/boartat/bb2droid/issues)로 연락해 주세요.**
+
+> **0.2.3 is, in effect, the final version. The goal of this project was to show that it can be done, so no further updates are
+> planned.**
+>
+> **The author is moving on to other projects, but contributions are still welcome. If you would like to contribute, get in
+> touch at any time: [open an issue](https://github.com/boartat/bb2droid/issues).**
+
+**초보자용: [설치 설명서](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.ko.md)** · **개발자용: [드라이버 합치기, 수동 설치](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-manual.ko.md)**
+
+**Beginners: [installation guide](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.md)** · **Developers: [driver, installing by hand](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-manual.md)**
 
 LineageOS 19.1 for the BlackBerry Q10 (SQN100-3, BB10 10.3.3.3216), next to BB10 on the internal storage. An early
 version, tried on **one phone**.
 
+**New to this? Install it with the help of an AI.** The original bb2droid was written with an LLM too, and we recommend one for
+the installation. The [guide](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.md) has a text to paste
+and every step in detail.
+
+**처음이라면 AI(LLM)의 도움을 받아 설치하는 것을 권합니다.** 바탕이 된 bb2droid 원본도 LLM으로 만든 프로젝트입니다. AI에게 붙여 넣을 글과
+자세한 순서는 [설치 설명서](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-install.ko.md)에 있습니다.
+
+**Which file?**
+
+| File | For |
+|---|---|
+| `Naples-0.2.3-Q10.zip` | **Installing. This one is enough:** the Android images and the installer. 설치용입니다. **이 파일 하나만 받으면 됩니다.** |
+| `Naples-0.2.3-Q10-images.zip` | The images alone, for those who want to study or change them. The graphics driver is not in them. 이미지만 따로 묶은 파일입니다. 그래픽 드라이버는 없습니다. |
+
 **Do not rely on it for emergency calls.** Calls, SMS and mobile data were never tried with a SIM card.
+
+## New in 0.2.3
+
+- **The status bar and the home gesture work right after the first setup.** In 0.2.1 and 0.2.2 the setup app could crash at its
+  last step, start again and keep both locked: the shade did not come down and the swipe up did nothing. Fixed.
+
+Nothing else in the Android system changed.
+
+**첫 설정 뒤에 상단바와 홈 제스처가 바로 됩니다.** 0.2.1과 0.2.2에서는 첫 설정 앱이 마지막 단계에서 멈췄다가 다시 켜지면서 둘 다 잠가
+두는 일이 있었습니다. 0.2.1이나 0.2.2에서 이 문제가 있으면 폰을 한 번 재시작하면 풀립니다.
+
+**How it was tried:** these images were installed from a Mac on one Q10, with Android's data erased. The first start stayed at the
+Naples picture (see below). After a restart Android came up, the first setup ended without a crash, and the status bar and the
+home gesture were not locked. An update from 0.2.2 that keeps the data was not tried on a phone.
+
+**Known problems**
+
+- **Android can be darker than BB10.** Android cannot be brighter than BB10 was at the moment of the switch. Set BB10 to its
+  brightest before the switch, then pull the brightness slider in Android to the end. If it is still dark, restart and switch
+  again.
+  안드로이드 화면이 어두우면 BB10 밝기를 최대로 한 상태에서 안드로이드로 넘어가 보세요.
+- **A start can stop at the Naples picture.** Seen once on the tested phone. The cause is not found yet. If the
+  picture is still there after 10 minutes, hold the power key for 15 seconds. BB10 starts; then switch to Android again.
+  Nothing has to be installed again.
+  Naples 그림에서 10분 넘게 멈춰 있으면 전원 버튼을 15초 누르세요. BB10이 켜지면 다시 안드로이드로 넘어가면 됩니다. 재설치는 필요 없습니다.
+- "System UI isn't responding" can appear now and then. The cause is not found yet.
+
+**Update from an earlier version:** run `Install Naples` of this version. Your Android data stays. Back up what matters first.
 
 ## New in 0.2.2
 
@@ -19,19 +74,7 @@ version, tried on **one phone**.
   [한국어](https://github.com/boartat/bb2droid/blob/naples-q10/docs/naples-manual.ko.md). Where the graphics driver comes
   from, how the pieces are joined, and the official pages to follow.
 
-The Android system itself is the one of 0.2.1.
-
-**How it was tried:** this zip was installed from a Mac on one Q10 without an earlier Naples on it, and Android started. That
-phone had 78 pieces. 1,682 and 8,192 pieces were tried on a computer only, **not yet on a phone**. An update from 0.2.1 was not
-tried on a phone.
-
-**Known problems**
-
-- **The screen can be darker in Android than in BB10**, seen on the tested phone. The cause is not found yet. Pull the
-  brightness slider to the end and turn adaptive brightness off.
-- "System UI isn't responding" can appear now and then. The cause is not found yet.
-
-**Update from an earlier version:** run `Install Naples` of this version. Your Android data stays. Back up what matters first.
+1,682 and 8,192 pieces were tried on a computer only, **not yet on a phone**. The tested phone had 78.
 
 ## New in 0.2.1
 
@@ -75,7 +118,7 @@ Recorded on the phone itself. These screen changes were made in this project for
 ## Install
 
 You need a Q10 rooted with AutoRoot, about 9 GB free on the phone, and a Mac or a Windows computer. No SD card. Unzip all
-of `Naples-0.2.2-Q10.zip`, connect and unlock the phone, open `Install Naples` and follow the window. **Rooting may erase
+of `Naples-0.2.3-Q10.zip`, connect and unlock the phone, open `Install Naples` and follow the window. **Rooting may erase
 the phone: back up first.** The Windows starter was never run on Windows.
 
 ## State of the hardware

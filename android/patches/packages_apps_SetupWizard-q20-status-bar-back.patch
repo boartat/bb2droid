@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: boartat <260228444+boartat@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 03:04:31 +0900
+Subject: [PATCH] SetupWizard: give the status bar back however the wizard ends
+
+FinishActivity turns the overlay of the chosen navigation mode on and
+then opens SetupWizardExitActivity. A changed overlay recreates the
+activity that is on the screen, so onCreate() of the exit activity can
+run twice, and the second PhoneMonitor.onSetupFinished() threw
+"Receiver not registered". The wizard crashed there and was started
+again as the home app; SetupWizardApp.onCreate() disabled the status
+bar once more, and since the setup was complete by then the wizard left
+without FinishActivity, the only place that enabled it. The process
+stayed cached, and with it the flags: no notification shade and no home
+gesture until the process ended.
+
+Unregister the receiver once, and enable the status bar in
+finishSetupWizard() and where an activity finds the setup complete.
+
+Seen on a BlackBerry Q10 at the end of a new installation (2026-12-31).
+---
+ src/org/lineageos/setupwizard/BaseSetupWizardActivity.java | 1 +
+ src/org/lineageos/setupwizard/util/PhoneMonitor.java       | 7 ++++++-
+ src/org/lineageos/setupwizard/util/SetupWizardUtils.java   | 3 +++
+ 3 files changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java b/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
+index 6e5c2af..6a23bdb 100644
+--- a/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
++++ b/src/org/lineageos/setupwizard/BaseSetupWizardActivity.java
+@@ -321,6 +321,7 @@ public abstract class BaseSetupWizardActivity extends Activity implements Naviga
+     protected void exitIfSetupComplete() {
+         if (WizardManagerHelper.isUserSetupComplete(this)) {
+             Log.i(TAG, "Starting activity with USER_SETUP_COMPLETE=true");
++            SetupWizardUtils.enableStatusBar(this);
+             startSetupWizardExitActivity();
+             setResult(RESULT_CANCELED, null);
+             finishAllAppTasks();
+diff --git a/src/org/lineageos/setupwizard/util/PhoneMonitor.java b/src/org/lineageos/setupwizard/util/PhoneMonitor.java
+index c593613..b621bc7 100644
+--- a/src/org/lineageos/setupwizard/util/PhoneMonitor.java
++++ b/src/org/lineageos/setupwizard/util/PhoneMonitor.java
+@@ -143,6 +143,8 @@ public class PhoneMonitor {
+                 }
+             };
+ 
++    private boolean mSetupFinished = false;
++
+     public static void initInstance(Context context) {
+         if (sInstance == null) {
+             sInstance = new PhoneMonitor(context.getApplicationContext());
+@@ -150,7 +152,10 @@ public class PhoneMonitor {
+     }
+ 
+     public static void onSetupFinished() {
+-        if (sInstance != null) {
++        // The exit activity can be created twice: the navigation mode chosen in the wizard is an
++        // overlay, and a changed overlay recreates the activity that is on the screen.
++        if (sInstance != null && !sInstance.mSetupFinished) {
++            sInstance.mSetupFinished = true;
+             sInstance.mContext.unregisterReceiver(sInstance.mIntentReceiver);
+         }
+     }
+diff --git a/src/org/lineageos/setupwizard/util/SetupWizardUtils.java b/src/org/lineageos/setupwizard/util/SetupWizardUtils.java
+index 4836984..9748f5b 100644
+--- a/src/org/lineageos/setupwizard/util/SetupWizardUtils.java
++++ b/src/org/lineageos/setupwizard/util/SetupWizardUtils.java
+@@ -209,6 +209,9 @@ public class SetupWizardUtils {
+     }
+ 
+     public static void finishSetupWizard(Context context) {
++        // SetupWizardApp disables the status bar each time the process starts, and the flags last
++        // as long as the process.
++        enableStatusBar(context);
+         ContentResolver contentResolver = context.getContentResolver();
+         Settings.Global.putInt(contentResolver,
+                 Settings.Global.DEVICE_PROVISIONED, 1);
+-- 
+2.56.1
+

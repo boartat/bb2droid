@@ -5,30 +5,45 @@
 
 <p align="center"><img src="docs/images/naples-banner.png" width="720" alt="Naples: a bb2droid fork for BlackBerry Q10"></p>
 
+> **0.2.3이 사실상 최종본입니다. 이 프로젝트는 기술 실증이 목표였기 때문에 추가 업데이트는 하지 않을 예정입니다.**
+>
+> **작성자는 다른 프로젝트로 넘어갈 예정이지만, 기여는 계속 받습니다. 기여하고 싶으신 분은 언제든지
+> [이슈](https://github.com/boartat/bb2droid/issues)로 연락해 주세요.**
+
 bb2droid의 Q10 포팅 버전입니다. 안드로이드 12L, 리니지os 기반입니다.
 
 **소스와 설치 파일까지 전부 공개한 첫 사례입니다.** (2026년 12월 29일 기준)
 
-**[Naples 0.2.2 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.2-naples)** ·
-**[설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)** ·
-**[드라이버·이미지 합치기 안내](docs/naples-manual.ko.md)**
+**[Naples 0.2.3 내려받기](https://github.com/boartat/bb2droid/releases/tag/v0.2.3-naples)** ·
+**[초보자용 설치 설명서](docs/naples-install.ko.md)** · **[루팅 설명서](docs/naples-root.ko.md)** ·
+**[개발자용 문서: 드라이버 합치기, 수동 설치](docs/naples-manual.ko.md)**
 
 작성자는 BlackBerry Limited와 어떠한 제휴, 보증, 협력관계도 없는 개인입니다. 이 저장소의 모든 코드, 문서 및 하드웨어 정보는
 연구 및 교육 목적으로 무료로 배포되며, 어떠한 형태의 보증 없이 있는 그대로 제공됩니다. 
 이 프로젝트의 코드와 문서는 LLM(대규모 언어 모델)의 도움을 받아 작성했습니다. 내용이 길고 어려울 수 있으니, 궁금한 점은 AI에게 문서를 보여 주고 물어보시면 편합니다.
+바탕이 된 bb2droid 원본도 LLM으로 만든 프로젝트라, **설치할 때도 LLM의 도움을 받는 것을 권합니다.** AI에게 붙여 넣을 글은
+[설치 설명서](docs/naples-install.ko.md#aillm의-도움을-받아-설치하기-권장)에 있습니다.
 감사드립니다.
 
 ---
 
+> **0.2.3 is, in effect, the final version. The goal of this project was to show that it can be done, so no further updates are
+> planned.**
+>
+> **The author is moving on to other projects, but contributions are still welcome. If you would like to contribute, get in
+> touch at any time: [open an issue](https://github.com/boartat/bb2droid/issues).**
+
 Naples runs Android 12L (LineageOS 19.1) on the BlackBerry Q10. It is a fork of
 [meowingwhitey/bb2droid](https://github.com/meowingwhitey/bb2droid), which is for the BlackBerry Classic, and not the
-original project. Its code and documentation were written with a large language model (LLM).
+original project. Its code and documentation were written with a large language model (LLM),
+as the original's were, and **we recommend the help of an LLM for the installation too**: the
+[guide](docs/naples-install.md#install-with-the-help-of-an-ai-recommended) has a text to paste.
 
 **As far as I know, this is the first public release, with source code and install files, of Android running on the original
 hardware of the Q10** (as of 29 December 2026).
 
-**[Download Naples 0.2.2](https://github.com/boartat/bb2droid/releases/tag/v0.2.2-naples)** ·
-**[Installation guide](docs/naples-install.md)** · **[Driver and images, part by part](docs/naples-manual.md)** ·
+**[Download Naples 0.2.3](https://github.com/boartat/bb2droid/releases/tag/v0.2.3-naples)** ·
+**[Beginner's guide](docs/naples-install.md)** · **[For developers: driver, installing by hand](docs/naples-manual.md)** ·
 **[What was found on the Q10](docs/q10-port.md)**
 
 The phone still starts BlackBerry 10. A program under BB10 then stops it and hands the phone to Linux, and Android starts
@@ -55,6 +70,13 @@ back. How it works: [docs/architecture.md](docs/architecture.md) (the original p
 </table>
 
 <p align="center"><img src="docs/images/naples-start.gif" width="250" alt="From BB10 to the Android home screen"><br>BB10 → Android<br>About 1 min 47 s in real time, waiting not included</p>
+
+## New in 0.2.3
+
+The status bar and the home gesture work as soon as the first setup is done. In 0.2.1 and 0.2.2 both could stay locked until a
+restart.
+
+첫 설정을 마치면 상단바와 홈 제스처가 바로 됩니다. 0.2.1과 0.2.2에서는 재시작할 때까지 잠겨 있을 수 있었습니다.
 
 ## New in 0.2.2
 
@@ -177,6 +199,24 @@ Every source file carries an SPDX identifier or the notice of the work it was ad
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The repository contains no BlackBerry firmware,
 no GPU driver, no Wi-Fi or Bluetooth firmware and no Google apps.
 
+## Building your own on Naples
+
+You may change Naples and publish your own ROM. Please keep the credit of everyone whose work is in it:
+
+| What you use | Credit |
+|---|---|
+| **The Q10 port:** kernel patches 0158 to 0172, display, touch and keyboard, cameras, headset jack, NFC, GPS, battery, the changes for the square display, images in many pieces, the Naples installer | **Naples by [boartat](https://github.com/boartat/bb2droid)** |
+| The handoff from BB10 to Linux, the kernel work and the base of everything | [bb2droid by meowingwhitey](https://github.com/meowingwhitey/bb2droid) |
+| Android on the internal storage | [giannoccarol](https://github.com/giannoccarol/bb2droid) |
+
+One line is enough, for example: *Based on Naples by boartat, a Q10 port of bb2droid by meowingwhitey.* The licences ask for a
+little more: keep the copyright notices and [NOTICE](NOTICE) (Apache-2.0), and publish the source of your kernel when you publish
+its image (GPL-2.0). How to build: [docs/building.md](docs/building.md) and [docs/q10-port.md](docs/q10-port.md).
+
+**Naples를 고쳐서 자신만의 롬을 만들고 배포해도 됩니다.** Q10 포팅 부분(위 표의 첫 줄)을 쓰면 **boartat의 Naples**를, 바탕이 된 부분은
+원본 bb2droid(meowingwhitey)와 내장 저장소 설치(giannoccarol)를 함께 적어 주세요. 저작권 표시와 [NOTICE](NOTICE) 파일은 지우지 않고, 커널
+이미지를 배포할 때는 커널 소스도 공개해야 합니다.
+
 ## Unofficial project
 
 Naples is an independent, unofficial project. It is not affiliated with, endorsed by or supported by BlackBerry Limited,
@@ -199,6 +239,7 @@ bb2droid stands on the work of many others. Thank you to:
 
 **For Naples, the Q10 port of this fork**
 
+- **[boartat](https://github.com/boartat/bb2droid)** – Naples: the port to the Q10.
 - **[meowingwhitey](https://github.com/meowingwhitey/bb2droid)** – the original bb2droid: the handoff from BB10 to Linux,
   the kernel work and everything below.
 - **[giannoccarol](https://github.com/giannoccarol/bb2droid)** – the installation on the internal storage, without a

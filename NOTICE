@@ -1,6 +1,16 @@
 bb2droid
 Copyright The bb2droid Authors
 
+Naples, the port to the BlackBerry Q10
+
+  This product includes Naples, the BlackBerry Q10 port of bb2droid, by
+  boartat (https://github.com/boartat/bb2droid): the Q10 kernel patches,
+  drivers and device files, the changes for its square display, the images in
+  many pieces on the internal storage, and the Naples installer.
+  It is based on bb2droid by meowingwhitey
+  (https://github.com/meowingwhitey/bb2droid) and on the installation on the
+  internal storage by giannoccarol (https://github.com/giannoccarol/bb2droid).
+
 Every source file names its licence in an SPDX-License-Identifier line or
 carries the notice of the work it was adapted from. The licence texts are in
 LICENSES/:

@@ -6,7 +6,8 @@
 [설치 설명서로 돌아가기](naples-install.ko.md)
 
 Naples를 설치하기 전에 한 번만 합니다. **AutoRoot는 다른 사람이 만든 도구입니다.** 이 문서는 사용 순서를 우리말로 새로 쓴 것이고,
-파일은 들어 있지 않습니다. 공식 설명은 [AutoRoot V4 페이지](https://bb10.root.sx/blog/autoroot-v4)에 있으며, 이 문서와 다르면
+파일은 들어 있지 않습니다. 어려우면 [AI에게 이 문서를 읽히고](naples-install.ko.md#aillm의-도움을-받아-설치하기-권장) 한
+단계씩 물어보며 하는 것을 권합니다. 공식 설명은 [AutoRoot V4 페이지](https://bb10.root.sx/blog/autoroot-v4)에 있으며, 이 문서와 다르면
 공식 설명을 따릅니다.
 
 > **꼭 읽습니다**
@@ -32,7 +33,7 @@ Naples를 설치하기 전에 한 번만 합니다. **AutoRoot는 다른 사람�
 - [AutoRoot V4 페이지](https://bb10.root.sx/blog/autoroot-v4) 아래쪽의 `autoroot_v4.zip`
 - Q10용 BB10 10.3.3.3216 오토로더: `Q10_10.3.03.3216_SQN100-1-2-3-4-5.exe` (약 3GB)
 
-오토로더는 BB10을 새로 설치하는 파일이며 BlackBerry의 저작물이라 여기서 제공하거나 연결하지 않습니다. 이름이 `Q10`으로 시작하고
+오토로더(autoloader)는 BB10을 새로 설치하는 파일이며 BlackBerry의 저작물이라 여기서 제공하거나 연결하지 않습니다. 이름이 `Q10`으로 시작하고
 `SQN100`이 들어 있는지 꼭 확인합니다. **Z30, Classic, Passport용 파일을 쓰면 안 됩니다.**
 
 ## Windows
@@ -73,7 +74,7 @@ bb10mt.exe batch -i Q10_10.3.03.3216_SQN100-1-2-3-4-5.exe -s patch.txt -o out
 
 ### 5. Naples 설치로 넘어가기
 
-[AutoRoot V4 페이지](https://bb10.root.sx/blog/autoroot-v4)에서 `id_rsa4x`를 받아 **다운로드** 폴더에 두고,
+[AutoRoot V4 페이지](https://bb10.root.sx/blog/autoroot-v4)에서 열쇠 파일(SSH key) `id_rsa4x`를 받아 **다운로드** 폴더에 두고,
 [설치 설명서의 2단계](naples-install.ko.md)로 갑니다.
 
 ## Mac
@@ -112,7 +113,7 @@ bb10mt.exe batch -i Q10_10.3.03.3216_SQN100-1-2-3-4-5.exe -s patch.txt -o out
 
 도구의 다른 기능은 쓰지 않습니다. 특히 `nuke`는 폰을 통째로 지우는 명령입니다.
 
-`id_rsa4x`는 누구나 받을 수 있는 열쇠입니다. 루팅한 폰을 모르는 컴퓨터나 공용 Wi-Fi에 연결하지 않습니다.
+`id_rsa4x`는 누구나 받을 수 있는 열쇠(SSH key)입니다. 루팅한 폰을 모르는 컴퓨터나 공용 Wi-Fi에 연결하지 않습니다.
 
 루팅 도구의 문제는 [bb10mt 저장소](https://github.com/bb10root/bb10mt/issues)에, Naples의 문제는
 [우리 저장소](https://github.com/boartat/bb2droid/issues)에 남깁니다.

@@ -201,7 +201,7 @@ SHA-256 and never pass through the computer.
 
 | Path | Contents |
 |---|---|
-| `kernel/msm8960/patches/0158-…` to `0168-…` | Kernel patches (0163 is the boot picture) |
+| `kernel/msm8960/patches/0158-…` to `0172-…` | Kernel patches (0163 is the boot picture) |
 | `kernel/msm8960/q10-naples.config` | Kernel configuration of the current build. The other `q10-*.config` files are earlier steps |
 | `devices/classic/boot/naples.json` | Boot configuration. **Not yet booted in this form** |
 | `bb10/boot-chooser-q10/` | The boot chooser with the wake loop |
